@@ -224,7 +224,7 @@ func (s *PaymentService) handleWebhookViaRegistry(
 }
 
 // handleWebhookByCandidateIteration 在 channel_id 缺失时,按 expectedProvider+expectedChannel
-// 拉取所有 active channel,挨个尝试解密验签;首个 ParseWebhook 成功的渠道即为目标渠道。
+// 拉取所有 active channel,挨个尝试解密验签;Stripe 可由多个渠道共享同一个签名密钥，还需匹配支付记录。
 func (s *PaymentService) handleWebhookByCandidateIteration(
 	input WebhookCallbackInput,
 	expectedProviderType string,
@@ -246,6 +246,7 @@ func (s *PaymentService) handleWebhookByCandidateIteration(
 	}
 
 	var lastErr error
+	var verifiedStatus string
 	for i := range candidates {
 		channel := candidates[i]
 		result, err := s.tryParseWebhookWithChannel(&channel, input)
@@ -258,7 +259,16 @@ func (s *PaymentService) handleWebhookByCandidateIteration(
 			continue
 		}
 		log.Infow("payment_webhook_candidate_matched", "candidate_channel_id", channel.ID)
-		return s.commitVerifiedWebhook(&channel, result, log)
+		payment, status, err := s.commitVerifiedWebhook(&channel, result, log)
+		if expectedChannelType == constants.PaymentChannelTypeStripe && err == nil && payment == nil && status != "" {
+			// 已验签但此渠道没有对应支付单。继续验签下一渠道，不能借用当前渠道的签名。
+			verifiedStatus = status
+			continue
+		}
+		return payment, status, err
+	}
+	if verifiedStatus != "" {
+		return nil, verifiedStatus, nil
 	}
 	if lastErr == nil {
 		lastErr = ErrPaymentProviderNotSupported
@@ -341,6 +351,13 @@ func (s *PaymentService) commitVerifiedWebhook(
 		return nil, result.Status, err
 	}
 
+	if channel.ChannelType == constants.PaymentChannelTypeStripe && strings.HasPrefix(payment.ProviderRef, "cs_") && payment.ProviderRef != result.ProviderRef {
+		// Checkout 可能产生多个 PaymentIntent 事件。只用同一个 Session 的状态更新该笔支付，
+		// 避免一次失败重试覆盖 Session ID，导致回跳查询和后续支付失效。
+		log.Infow("stripe_webhook_session_ignored", "payment_id", payment.ID)
+		return nil, "", nil
+	}
+
 	payload := jsonmap.JSON{}
 	if result.Payload != nil {
 		payload = result.Payload
@@ -420,13 +437,19 @@ func (s *PaymentService) findWebhookPayment(channelID uint, result *paymentcontr
 	}
 	if orderNo := strings.TrimSpace(result.OrderNo); orderNo != "" {
 		payment, err := s.paymentRepo.GetByGatewayOrderNo(orderNo)
-		if err == nil && payment != nil && payment.ChannelID == channelID {
+		if err != nil {
+			return nil, ErrPaymentUpdateFailed
+		}
+		if payment != nil && payment.ChannelID == channelID {
 			return payment, nil
 		}
 	}
 	if providerRef := strings.TrimSpace(result.ProviderRef); providerRef != "" {
 		payment, err := s.paymentRepo.GetLatestByProviderRef(providerRef)
-		if err == nil && payment != nil && payment.ChannelID == channelID {
+		if err != nil {
+			return nil, ErrPaymentUpdateFailed
+		}
+		if payment != nil && payment.ChannelID == channelID {
 			return payment, nil
 		}
 	}

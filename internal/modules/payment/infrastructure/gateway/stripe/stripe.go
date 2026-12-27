@@ -12,7 +12,8 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ var (
 )
 
 const (
+	stripeAPIVersion         = "2026-12-16.endive"
 	defaultAPIBaseURL        = "https://api.stripe.com"
 	defaultTimeout           = 12 * time.Second
 	defaultWebhookToleranceS = 300
@@ -60,6 +62,9 @@ const (
 	stripePIStatusReqConfirm = "requires_confirmation"
 )
 
+var methodCode = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+var methodConfigurationID = regexp.MustCompile(`^pmc_[A-Za-z0-9]+$`)
+
 var zeroDecimalCurrencies = map[string]struct{}{
 	"BIF": {},
 	"CLP": {},
@@ -82,14 +87,16 @@ var zeroDecimalCurrencies = map[string]struct{}{
 // Config Stripe 渠道配置。
 type Config struct {
 	common.ExchangeRateConfig
-	SecretKey               string   `json:"secret_key"`
-	PublishableKey          string   `json:"publishable_key"`
-	WebhookSecret           string   `json:"webhook_secret"`
-	SuccessURL              string   `json:"success_url"`
-	CancelURL               string   `json:"cancel_url"`
-	APIBaseURL              string   `json:"api_base_url"`
-	WebhookToleranceSeconds int      `json:"webhook_tolerance_seconds"`
-	PaymentMethodTypes      []string `json:"payment_method_types"`
+	SecretKey                  string   `json:"secret_key"`
+	PublishableKey             string   `json:"publishable_key"`
+	WebhookSecret              string   `json:"webhook_secret"`
+	SuccessURL                 string   `json:"success_url"`
+	CancelURL                  string   `json:"cancel_url"`
+	APIBaseURL                 string   `json:"api_base_url"`
+	WebhookToleranceSeconds    int      `json:"webhook_tolerance_seconds"`
+	FixedCurrency              bool     `json:"fixed_currency"`
+	PaymentMethodConfiguration string   `json:"payment_method_configuration"`
+	PaymentMethodTypes         []string `json:"payment_method_types"`
 }
 
 // CreateInput 创建 Stripe 支付输入。
@@ -172,8 +179,14 @@ func ValidateConfig(cfg *Config) error {
 	if _, err := url.ParseRequestURI(sanitizeURLForValidation(cfg.CancelURL)); err != nil {
 		return fmt.Errorf("%w: cancel_url is invalid", ErrConfigInvalid)
 	}
-	// payment_method_types 允许为空：空值表示使用 Stripe Dashboard 动态支付方式（新版 API 推荐做法）。
-	// 非空时各项由 Normalize() 已 trim/lowercase，此处无需再校验单项格式。
+	if cfg.PaymentMethodConfiguration != "" && !methodConfigurationID.MatchString(cfg.PaymentMethodConfiguration) {
+		return fmt.Errorf("%w: invalid payment_method_configuration", ErrConfigInvalid)
+	}
+	for _, method := range cfg.PaymentMethodTypes {
+		if !methodCode.MatchString(method) {
+			return fmt.Errorf("%w: invalid payment method", ErrConfigInvalid)
+		}
+	}
 	return nil
 }
 
@@ -213,6 +226,13 @@ func CreatePayment(ctx context.Context, cfg *Config, input CreateInput) (*Create
 
 	form := url.Values{}
 	form.Set("mode", "payment")
+	form.Set("integration_identifier", "dujiao_checkout_xmjpvfok")
+	if cfg.FixedCurrency {
+		form.Set("adaptive_pricing[enabled]", "false")
+	}
+	if cfg.PaymentMethodConfiguration != "" {
+		form.Set("payment_method_configuration", cfg.PaymentMethodConfiguration)
+	}
 	form.Set("success_url", successURL)
 	form.Set("cancel_url", cancelURL)
 	form.Set("client_reference_id", orderNo)
@@ -226,7 +246,8 @@ func CreatePayment(ctx context.Context, cfg *Config, input CreateInput) (*Create
 		form.Set("customer_email", email)
 	}
 	for _, pmType := range cfg.PaymentMethodTypes {
-		form.Add("payment_method_types[]", pmType)
+		// 兼容已保存的 payment_method_types，用作动态可用方式的上限。
+		form.Add("allowed_payment_method_types[]", pmType)
 		// Stripe 要求 Web Checkout 场景下 WeChat Pay 必须显式声明 client，否则返回 400。
 		if pmType == "wechat_pay" {
 			form.Set("payment_method_options[wechat_pay][client]", "web")
@@ -349,8 +370,21 @@ func VerifyAndParseWebhook(cfg *Config, headers map[string]string, body []byte, 
 		EventType: eventType,
 		Raw:       eventRaw,
 	}
+	// 同一端点可能接收其他应用的事件，未知事件只确认接收。
+	if _, known := mapEventTypeStatus(eventType); !known {
+		return result, nil
+	}
+	if live, ok := eventRaw["livemode"].(bool); ok && ((live && strings.Contains(cfg.SecretKey, "_test_")) || (!live && strings.Contains(cfg.SecretKey, "_live_"))) {
+		return nil, fmt.Errorf("%w: webhook mode mismatch", ErrSignatureInvalid)
+	}
 	if err := fillWebhookResult(result, eventType, objectRaw); err != nil {
 		return nil, err
+	}
+	if result.Status == constants.PaymentStatusSuccess {
+		if created := readInt64(eventRaw, "created"); created > 0 {
+			paidAt := time.Unix(created, 0)
+			result.PaidAt = &paidAt
+		}
 	}
 	return result, nil
 }
@@ -381,8 +415,8 @@ func queryCheckoutSession(ctx context.Context, cfg *Config, sessionID string) (*
 		paidAt := time.Unix(created, 0)
 		result.PaidAt = &paidAt
 	}
-	if result.SessionID == "" {
-		return nil, fmt.Errorf("%w: missing checkout session id", ErrResponseInvalid)
+	if result.SessionID != sessionID {
+		return nil, fmt.Errorf("%w: mismatched checkout session id", ErrResponseInvalid)
 	}
 	return result, nil
 }
@@ -429,6 +463,10 @@ func fillWebhookResult(result *WebhookResult, eventType string, objectRaw map[st
 	metadata := readMap(objectRaw, "metadata")
 	result.OrderNo = strings.TrimSpace(readString(metadata, "order_no"))
 
+	if (strings.HasPrefix(eventType, "checkout.session.") && objectType != stripeObjectCheckoutSession) ||
+		(strings.HasPrefix(eventType, "payment_intent.") && objectType != stripeObjectPaymentIntent) || readString(objectRaw, "id") == "" {
+		return fmt.Errorf("%w: invalid event object", ErrResponseInvalid)
+	}
 	switch objectType {
 	case stripeObjectCheckoutSession:
 		result.SessionID = strings.TrimSpace(readString(objectRaw, "id"))
@@ -439,13 +477,9 @@ func fillWebhookResult(result *WebhookResult, eventType string, objectRaw map[st
 		if amountMinor > 0 && result.Currency != "" {
 			result.Amount = fromMinorAmount(amountMinor, result.Currency)
 		}
-		if created := readInt64(objectRaw, "created"); created > 0 {
-			paidAt := time.Unix(created, 0)
-			result.PaidAt = &paidAt
-		}
 		// checkout.session.completed 对延迟到账支付方式会在 payment_status=unpaid 时触发，
 		// 该事件以 session 自身的 payment_status 为准。
-		if status, ok := mapEventTypeStatus(eventType); ok && strings.ToLower(strings.TrimSpace(eventType)) != stripeEventCheckoutSessionCompleted {
+		if status, ok := mapEventTypeStatus(eventType); ok && eventType != stripeEventCheckoutSessionCompleted && eventType != stripeEventCheckoutSessionAsyncPaymentSuccess {
 			result.Status = status
 		} else {
 			result.Status = mapCheckoutSessionStatus(strings.TrimSpace(readString(objectRaw, "payment_status")), strings.TrimSpace(readString(objectRaw, "status")))
@@ -460,10 +494,6 @@ func fillWebhookResult(result *WebhookResult, eventType string, objectRaw map[st
 		}
 		if amountMinor > 0 && result.Currency != "" {
 			result.Amount = fromMinorAmount(amountMinor, result.Currency)
-		}
-		if created := readInt64(objectRaw, "created"); created > 0 {
-			paidAt := time.Unix(created, 0)
-			result.PaidAt = &paidAt
 		}
 		if status, ok := mapEventTypeStatus(eventType); ok {
 			result.Status = status
@@ -556,8 +586,9 @@ func (c *Config) Normalize() {
 		}
 		normalized = append(normalized, trimmed)
 	}
-	sort.Strings(normalized)
-	c.PaymentMethodTypes = normalized
+	slices.Sort(normalized)
+	c.PaymentMethodTypes = slices.Compact(normalized)
+	c.PaymentMethodConfiguration = strings.TrimSpace(c.PaymentMethodConfiguration)
 	c.ExchangeRateConfig.NormalizeExchangeRate()
 }
 
@@ -570,7 +601,7 @@ func toMinorAmount(amount string, currency string) (int64, error) {
 		return 0, fmt.Errorf("%w: amount must be greater than zero", ErrConfigInvalid)
 	}
 	scale := currencyScale(currency)
-	minor := parsed.Shift(int32(scale)).Round(0)
+	minor := parsed.Shift(int32(scale))
 	if !minor.Equal(minor.Truncate(0)) {
 		return 0, fmt.Errorf("%w: amount precision is invalid", ErrConfigInvalid)
 	}
@@ -600,7 +631,9 @@ func doFormRequest(ctx context.Context, cfg *Config, method, path string, form u
 		return nil, 0, fmt.Errorf("%w: build request failed", ErrRequestFailed)
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.SecretKey)
+	req.Header.Set("Stripe-Version", stripeAPIVersion)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Idempotency-Key", "dujiao-checkout-"+form.Get("client_reference_id"))
 
 	resp, err := (&http.Client{Timeout: defaultTimeout}).Do(req)
 	if err != nil {
@@ -624,6 +657,7 @@ func doJSONRequest(ctx context.Context, cfg *Config, method, path string) ([]byt
 		return nil, 0, fmt.Errorf("%w: build request failed", ErrRequestFailed)
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.SecretKey)
+	req.Header.Set("Stripe-Version", stripeAPIVersion)
 
 	resp, err := (&http.Client{Timeout: defaultTimeout}).Do(req)
 	if err != nil {

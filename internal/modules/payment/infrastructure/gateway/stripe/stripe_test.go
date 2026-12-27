@@ -3,10 +3,12 @@ package stripe
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -342,5 +344,62 @@ func TestMapCheckoutSessionStatus(t *testing.T) {
 				t.Fatalf("unexpected status: got %s, want %s", got, tc.expect)
 			}
 		})
+	}
+}
+
+func TestStripeDynamicFilter(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Idempotency-Key") != "dujiao-checkout-DJP100" || r.Header.Get("Stripe-Version") != stripeAPIVersion {
+			t.Error("missing checkout request headers")
+		}
+		if err := r.ParseForm(); err != nil {
+			t.Error(err)
+		}
+		if !slices.Equal(r.Form["allowed_payment_method_types[]"], []string{"alipay", "card", "wechat_pay"}) || r.Form.Has("payment_method_types[]") {
+			t.Error("wrong dynamic payment method filter")
+		}
+		if r.Form.Get("line_items[0][price_data][unit_amount]") != "1099" || r.Form.Get("line_items[0][price_data][currency]") != "usd" || r.Form.Get("metadata[order_no]") != "DJP100" {
+			t.Error("incorrect order details")
+		}
+		if r.Form.Get("adaptive_pricing[enabled]") != "false" {
+			t.Error("missing fixed currency option")
+		}
+		if r.Form.Get("payment_method_configuration") != "pmc_demo" {
+			t.Error("missing payment method configuration")
+		}
+		io.WriteString(w, `{"id":"cs_test_demo","url":"https://checkout.stripe.com/test"}`)
+	}))
+	defer server.Close()
+	cfg := &Config{SecretKey: "sk_test_demo", WebhookSecret: "whsec_demo", APIBaseURL: server.URL, SuccessURL: "https://example.com/pay", CancelURL: "https://example.com/pay", FixedCurrency: true, PaymentMethodConfiguration: " pmc_demo ", PaymentMethodTypes: []string{" Alipay ", "card", "alipay", "wechat_pay"}}
+	cfg.Normalize()
+	if _, err := CreatePayment(context.Background(), cfg, CreateInput{OrderNo: "DJP100", Amount: "10.99", Currency: "USD"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg.PaymentMethodConfiguration = "bad"
+	if ValidateConfig(cfg) == nil {
+		t.Fatal("malformed pmc accepted")
+	}
+	cfg.PaymentMethodConfiguration = ""
+	cfg.PaymentMethodTypes = []string{"not a code"}
+	if ValidateConfig(cfg) == nil {
+		t.Fatal("malformed method accepted")
+	}
+	if _, err := toMinorAmount("1.001", "USD"); err == nil {
+		t.Fatal("unexpected rounding")
+	}
+}
+
+func TestStripeWebhookModeAndEventType(t *testing.T) {
+	now := time.Unix(1760000000, 0)
+	cfg := &Config{WebhookSecret: "whsec_demo", SecretKey: "sk_live_demo", WebhookToleranceSeconds: 300}
+	parse := func(body string) (*WebhookResult, error) {
+		signature := computeSignature(cfg.WebhookSecret, now.Unix(), []byte(body))
+		return VerifyAndParseWebhook(cfg, map[string]string{"Stripe-Signature": "t=1760000000,v1=" + signature}, []byte(body), now)
+	}
+	if _, err := parse(`{"livemode":false,"type":"checkout.session.completed","data":{"object":{"object":"checkout.session","id":"cs_test_other","payment_status":"paid"}}}`); !errors.Is(err, ErrSignatureInvalid) {
+		t.Fatalf("sandbox event accepted on live channel: %v", err)
+	}
+	if result, err := parse(`{"livemode":true,"type":"payment_intent.created","data":{"object":{"object":"payment_intent","id":"pi_demo","status":"requires_payment_method"}}}`); err != nil || result.Status != "" {
+		t.Fatalf("unexpected event changed payment: %v", err)
 	}
 }

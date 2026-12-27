@@ -5,6 +5,8 @@ import { adminAPI } from '@/api/admin'
 import type { AdminGatewaySecurityTestResult, AdminMemberLevel } from '@/api/types'
 import { getLocalizedText } from '@/utils/format'
 import { resolveOkpayChannelTypeFromConfig } from '@/utils/paymentChannelDisplay'
+import { stripeMethods, stripeEvents, normalizeStripeMethods, readStripeMethods } from '@/utils/stripeMethods'
+import { getCallbackRouteDisplayValue } from '@/utils/callbackRoutes'
 import MediaPicker from '@/components/admin/MediaPicker.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -99,10 +101,32 @@ const stripeConfig = reactive({
   success_url: '',
   cancel_url: '',
   api_base_url: 'https://api.stripe.com',
-  payment_method_types: '',
+  payment_method_configuration: '',
+  fixed_currency: true,
+  selected: [] as string[],
+  extra: '',
   target_currency: '',
   exchange_rate: '',
 })
+
+const stripeWebhookPath = ref('')
+const stripeWebhookURL = computed(() => window.location.origin + getCallbackRouteDisplayValue('stripe_webhook', stripeWebhookPath.value))
+const stripeFilter = computed(() => normalizeStripeMethods([...stripeConfig.selected, stripeConfig.extra]))
+const fillStripeReturnURLs = () => {
+  const url = new URL('/pay', window.location.origin).href
+  stripeConfig.success_url = url
+  stripeConfig.cancel_url = url
+}
+watch(() => props.modelValue && form.provider_type === 'official' && form.channel_type === 'stripe', async active => {
+  if (!active) return
+  try {
+    const res = await adminAPI.getSettings({ key: 'callback_routes_config' })
+    stripeWebhookPath.value = res.data?.data?.stripe_webhook || ''
+  } catch {
+    stripeWebhookPath.value = ''
+  }
+})
+
 
 const alipayConfig = reactive({
   app_id: '',
@@ -372,7 +396,10 @@ const resetStripeConfig = () => {
   stripeConfig.success_url = ''
   stripeConfig.cancel_url = ''
   stripeConfig.api_base_url = 'https://api.stripe.com'
-  stripeConfig.payment_method_types = ''
+  stripeConfig.payment_method_configuration = ''
+  stripeConfig.fixed_currency = true
+  stripeConfig.selected = []
+  stripeConfig.extra = ''
   stripeConfig.target_currency = ''
   stripeConfig.exchange_rate = ''
 }
@@ -513,10 +540,9 @@ const applyStripeConfig = (raw: Record<string, unknown>) => {
   stripeConfig.success_url = String(raw.success_url || '')
   stripeConfig.cancel_url = String(raw.cancel_url || '')
   stripeConfig.api_base_url = String(raw.api_base_url || 'https://api.stripe.com')
-  const methodTypes = Array.isArray(raw.payment_method_types)
-    ? (raw.payment_method_types as unknown[]).map((item) => String(item || '').trim()).filter(Boolean)
-    : []
-  stripeConfig.payment_method_types = methodTypes.length > 0 ? methodTypes.join(',') : ''
+  stripeConfig.payment_method_configuration = String(raw.payment_method_configuration || '')
+  stripeConfig.fixed_currency = raw.fixed_currency === true
+  Object.assign(stripeConfig, readStripeMethods(raw.payment_method_types))
   stripeConfig.target_currency = String(raw.target_currency || '')
   stripeConfig.exchange_rate = String(raw.exchange_rate || '')
 }
@@ -673,11 +699,9 @@ const buildStripeConfig = () => {
   setIfNotEmpty('success_url', stripeConfig.success_url)
   setIfNotEmpty('cancel_url', stripeConfig.cancel_url)
   setIfNotEmpty('api_base_url', stripeConfig.api_base_url)
-  const methodTypes = String(stripeConfig.payment_method_types || '')
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean)
-  config.payment_method_types = methodTypes
+  setIfNotEmpty('payment_method_configuration', stripeConfig.payment_method_configuration)
+  config.fixed_currency = stripeConfig.fixed_currency
+  config.payment_method_types = stripeFilter.value
   setIfNotEmpty('target_currency', stripeConfig.target_currency)
   setIfNotEmpty('exchange_rate', stripeConfig.exchange_rate)
   return config
@@ -1138,6 +1162,12 @@ const handleSubmit = async () => {
       ...buildPaypalConfig(),
     }
   } else if (form.provider_type === 'official' && form.channel_type === 'stripe') {
+    // 移除旧值，让切回默认配置、清空可选字段生效。密钥沿用服务端脱敏合并逻辑。
+    delete configJson.payment_method_configuration
+    delete configJson.publishable_key
+    delete configJson.api_base_url
+    delete configJson.success_url
+    delete configJson.cancel_url
     delete configJson.target_currency
     delete configJson.exchange_rate
     configJson = {
@@ -1481,7 +1511,7 @@ const closeModal = () => {
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
             <div class="min-w-0 md:col-span-2">
               <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.paymentChannels.modal.stripeSecretKey') }}</label>
-              <Input v-model="stripeConfig.secret_key" :placeholder="t('admin.paymentChannels.modal.stripeSecretKeyPlaceholder')" />
+              <Input v-model="stripeConfig.secret_key" type="password" autocomplete="new-password" required :placeholder="t('admin.paymentChannels.modal.stripeSecretKeyPlaceholder')" />
             </div>
             <div class="min-w-0">
               <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.paymentChannels.modal.stripePublishableKey') }}</label>
@@ -1489,24 +1519,51 @@ const closeModal = () => {
             </div>
             <div class="min-w-0">
               <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.paymentChannels.modal.stripeWebhookSecret') }}</label>
-              <Input v-model="stripeConfig.webhook_secret" :placeholder="t('admin.paymentChannels.modal.stripeWebhookSecretPlaceholder')" />
+              <Input v-model="stripeConfig.webhook_secret" type="password" autocomplete="new-password" required :placeholder="t('admin.paymentChannels.modal.stripeWebhookSecretPlaceholder')" />
             </div>
             <div class="min-w-0">
               <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.paymentChannels.modal.stripeSuccessUrl') }}</label>
-              <Input v-model="stripeConfig.success_url" :placeholder="t('admin.paymentChannels.modal.stripeSuccessUrlPlaceholder')" />
+              <Input v-model="stripeConfig.success_url" type="url" required :placeholder="t('admin.paymentChannels.modal.stripeSuccessUrlPlaceholder')" />
             </div>
             <div class="min-w-0">
               <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.paymentChannels.modal.stripeCancelUrl') }}</label>
-              <Input v-model="stripeConfig.cancel_url" :placeholder="t('admin.paymentChannels.modal.stripeCancelUrlPlaceholder')" />
+              <Input v-model="stripeConfig.cancel_url" type="url" required :placeholder="t('admin.paymentChannels.modal.stripeCancelUrlPlaceholder')" />
+            </div>
+            <div class="md:col-span-2">
+              <Button type="button" variant="outline" size="sm" @click="fillStripeReturnURLs">{{ t('admin.paymentChannels.modal.stripeFillReturns') }}</Button>
             </div>
             <div class="min-w-0">
               <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.paymentChannels.modal.stripeApiBaseUrl') }}</label>
               <Input v-model="stripeConfig.api_base_url" :placeholder="t('admin.paymentChannels.modal.stripeApiBaseUrlPlaceholder')" />
             </div>
-            <div class="min-w-0">
-              <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.paymentChannels.modal.stripePaymentMethodTypes') }}</label>
-              <Input v-model="stripeConfig.payment_method_types" :placeholder="t('admin.paymentChannels.modal.stripePaymentMethodTypesPlaceholder')" />
+            <div>
+              <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.paymentChannels.modal.stripeMethodConfig') }}</label>
+              <Input v-model="stripeConfig.payment_method_configuration" pattern="pmc_[A-Za-z0-9]+" :placeholder="t('admin.paymentChannels.modal.stripeMethodConfigPlaceholder')" />
             </div>
+            <div class="md:col-span-2">
+              <div class="flex items-center gap-2">
+                <Switch id="stripe-fixed-currency" v-model="stripeConfig.fixed_currency" />
+                <Label for="stripe-fixed-currency">{{ t('admin.paymentChannels.modal.stripeFixedCurrency') }}</Label>
+              </div>
+              <p class="mt-1.5 text-xs text-muted-foreground">{{ t('admin.paymentChannels.modal.stripeFixedCurrencyHint') }}</p>
+            </div>
+            <fieldset class="md:col-span-2 space-y-2">
+              <legend class="text-sm font-medium">{{ t('admin.paymentChannels.modal.stripePaymentMethodTypes') }}</legend>
+              <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" :checked="!stripeFilter.length" :disabled="!stripeFilter.length"
+                  @change="stripeConfig.selected = []; stripeConfig.extra = ''" />
+                {{ t('admin.paymentChannels.modal.stripeDynamic') }}
+              </label>
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <label v-for="method in stripeMethods" :key="method"
+                  class="flex items-center gap-2 rounded-md border bg-background px-2 py-2 text-xs cursor-pointer has-[:checked]:border-primary">
+                  <input v-model="stripeConfig.selected" type="checkbox" :value="method" />
+                  {{ t('admin.paymentChannels.modal.stripeMethods.' + method) }}
+                </label>
+              </div>
+              <Input v-model="stripeConfig.extra" :placeholder="t('admin.paymentChannels.modal.stripePaymentMethodTypesPlaceholder')" />
+              <p class="text-xs text-muted-foreground">{{ t('admin.paymentChannels.modal.stripeHint') }}</p>
+            </fieldset>
             <div class="min-w-0">
               <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.paymentChannels.modal.targetCurrency') }}</label>
               <Input v-model="stripeConfig.target_currency" :placeholder="t('admin.paymentChannels.modal.targetCurrencyPlaceholder')" />
@@ -1516,7 +1573,12 @@ const closeModal = () => {
               <Input v-model="stripeConfig.exchange_rate" :placeholder="t('admin.paymentChannels.modal.exchangeRatePlaceholder')" />
             </div>
           </div>
-          <div class="mt-3 text-xs text-muted-foreground">{{ t('admin.paymentChannels.modal.stripeHint') }}</div>
+          <div class="mt-4 space-y-1 border-t pt-3 text-xs">
+            <p class="font-medium">{{ t('admin.paymentChannels.modal.stripeWebhookSetup') }}</p>
+            <code class="block select-all break-all rounded-md border bg-background p-2">{{ stripeWebhookURL }}</code>
+            <p class="text-muted-foreground">{{ t('admin.paymentChannels.modal.stripeWebhookHint') }}</p>
+            <code v-for="event in stripeEvents" :key="event" class="block break-all">{{ event }}</code>
+          </div>
         </div>
 
         <div v-if="form.provider_type === 'official' && form.channel_type === 'wechat'" class="min-w-0 rounded-xl border border-border bg-muted/20 p-4 overflow-hidden">

@@ -90,7 +90,7 @@ func (a *stripeAdapter) CreatePayment(ctx context.Context, raw jsonmap.JSON, inp
 	}
 
 	// P1.2c Task 3: 先 fallback 到 cfg.SuccessURL，再 append tracking marker。
-	// stripe 用 SuccessURL 对应 ReturnURL。CancelURL 不 append marker（取消路径无需识别 biz_type）。
+	// stripe 用 SuccessURL 对应 ReturnURL。取消时保留订单上下文，避免触发成功回跳查单。
 	successURL := strings.TrimSpace(input.ReturnURL)
 	if successURL == "" {
 		successURL = strings.TrimSpace(cfg.SuccessURL)
@@ -98,6 +98,14 @@ func (a *stripeAdapter) CreatePayment(ctx context.Context, raw jsonmap.JSON, inp
 	successURL = gatewaycommon.AppendQueryParams(successURL, input.ReturnURLQuery)
 
 	cancelURL, _ := input.Extra["cancel_url"].(string)
+	cancelQuery := map[string]string{}
+	for key, value := range input.ReturnURLQuery {
+		if key != "stripe_return" && key != "session_id" {
+			cancelQuery[key] = value
+		}
+	}
+	cancelURL = gatewaycommon.AppendQueryParams(gatewaycommon.PickFirstNonEmpty(cancelURL, cfg.CancelURL), cancelQuery)
+	successURL = strings.ReplaceAll(successURL, "%7BCHECKOUT_SESSION_ID%7D", "{CHECKOUT_SESSION_ID}")
 	native := stripe.CreateInput{
 		OrderNo:     input.OrderNo,
 		Amount:      payAmount,

@@ -1,7 +1,9 @@
 package application
 
 import (
+	"crypto/hmac"
 	"crypto/md5"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -11,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/dujiao-next/internal/constants"
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
@@ -801,4 +804,61 @@ func TestHandleSyncCallbackEpayPayerIPCheck(t *testing.T) {
 			t.Fatalf("expected 1 outbound query call, got %d", queryCalls.Load())
 		}
 	})
+}
+
+func TestStripeSharedWebhook(t *testing.T) {
+	svc, db := setupPaymentServiceWalletTest(t)
+	var channelID uint
+	for _, method := range []string{"card", "alipay"} {
+		ch := &paymentdomain.PaymentChannel{
+			Name: method, ProviderType: constants.PaymentProviderOfficial, ChannelType: constants.PaymentChannelTypeStripe,
+			InteractionMode: constants.PaymentInteractionRedirect, IsActive: true,
+			ConfigJSON: jsonmap.JSON{"secret_key": "sk_test_demo", "webhook_secret": "whsec_shared", "success_url": "https://example.com/pay", "cancel_url": "https://example.com/pay", "payment_method_types": []string{method}},
+		}
+		if err := db.Create(ch).Error; err != nil {
+			t.Fatal(err)
+		}
+		channelID = ch.ID
+	}
+	amount := money.FromDecimal(decimal.NewFromInt(10))
+	order := &orderdomain.Order{OrderNo: "DJ-STRIPE", Status: constants.OrderStatusPendingPayment, Currency: "USD", TotalAmount: amount}
+	if err := db.Create(order).Error; err != nil {
+		t.Fatal(err)
+	}
+	payment := &paymentdomain.Payment{OrderID: order.ID, ChannelID: channelID, ProviderType: constants.PaymentProviderOfficial, ChannelType: constants.PaymentChannelTypeStripe, InteractionMode: constants.PaymentInteractionRedirect, Amount: amount, Currency: "USD", Status: constants.PaymentStatusPending, GatewayOrderNo: "DJP-STRIPE", ProviderRef: "cs_test_target"}
+	if err := db.Create(payment).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	send := func(event, session, status string, total int, secret string) (*paymentdomain.Payment, error) {
+		body := []byte(fmt.Sprintf(`{"type":"%s","livemode":false,"data":{"object":{"id":"%s","object":"checkout.session","status":"complete","payment_status":"%s","amount_total":%d,"currency":"usd","metadata":{"order_no":"DJP-STRIPE"}}}}`, event, session, status, total))
+		now := time.Now().Unix()
+		mac := hmac.New(sha256.New, []byte(secret))
+		fmt.Fprintf(mac, "%d.%s", now, body)
+		header := fmt.Sprintf("t=%d,v1=%x", now, mac.Sum(nil))
+		updated, _, err := svc.HandleStripeWebhook(WebhookCallbackInput{Headers: map[string]string{"Stripe-Signature": header}, Body: body})
+		return updated, err
+	}
+	const completed = "checkout.session.completed"
+	if _, err := send(completed, payment.ProviderRef, "paid", 1000, "whsec_wrong"); err == nil {
+		t.Fatal("invalid signature accepted")
+	}
+	if p, err := send(completed, "cs_test_other", "paid", 1000, "whsec_shared"); err != nil || p != nil {
+		t.Fatalf("unrelated session applied: %v", err)
+	}
+	if _, err := send(completed, payment.ProviderRef, "paid", 999, "whsec_shared"); !errors.Is(err, ErrPaymentAmountMismatch) {
+		t.Fatalf("incorrect amount: %v", err)
+	}
+	if p, err := send(completed, payment.ProviderRef, "unpaid", 1000, "whsec_shared"); err != nil || p == nil || p.Status != constants.PaymentStatusPending {
+		t.Fatalf("pending event: %v", err)
+	}
+	for range 2 {
+		p, err := send("checkout.session.async_payment_succeeded", payment.ProviderRef, "paid", 1000, "whsec_shared")
+		if err != nil || p == nil || p.ID != payment.ID || p.Status != constants.PaymentStatusSuccess {
+			t.Fatalf("shared webhook: %v", err)
+		}
+	}
+	if err := db.First(order, order.ID).Error; err != nil || order.Status != constants.OrderStatusPaid {
+		t.Fatalf("order status=%s, err=%v", order.Status, err)
+	}
 }

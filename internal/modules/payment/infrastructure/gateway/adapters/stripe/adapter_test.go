@@ -229,3 +229,33 @@ func TestStripeAdapter_MapStripeError(t *testing.T) {
 		})
 	}
 }
+
+func TestStripeCheckoutReturnURLs(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.FormValue("line_items[0][price_data][unit_amount]"); got != "7200" || r.FormValue("line_items[0][price_data][currency]") != "cny" {
+			t.Errorf("incorrect CNY price %q", got)
+		}
+		success := r.FormValue("success_url")
+		if !strings.Contains(success, "session_id={CHECKOUT_SESSION_ID}") || !strings.Contains(success, "stripe_return=1") {
+			t.Errorf("success URL lost session placeholder or query marker: %s", success)
+		}
+		cancel := r.FormValue("cancel_url")
+		if cancel != "https://shop.example.com/pay?biz_type=order&guest=1&order_no=DJ123&source=cancel" {
+			t.Errorf("cancel URL lost order context: %s", cancel)
+		}
+		io.WriteString(w, `{"id":"cs_test_cny","url":"https://checkout.stripe.com/test"}`)
+	}))
+	defer server.Close()
+	cfg := jsonmap.JSON{
+		"secret_key": "sk_test_demo", "webhook_secret": "whsec_demo", "api_base_url": server.URL,
+		"success_url": "https://shop.example.com/pay?session_id={CHECKOUT_SESSION_ID}",
+		"cancel_url":  "https://shop.example.com/pay?source=cancel",
+	}
+	_, err := NewStripeAdapter().CreatePayment(context.Background(), cfg, paymentcontract.GatewayCreateInput{
+		OrderNo: "DJP123", Currency: "CNY", Amount: money.FromDecimal(decimal.NewFromInt(72)),
+		ReturnURLQuery: map[string]string{"stripe_return": "1", "biz_type": "order", "guest": "1", "order_no": "DJ123"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
