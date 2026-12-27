@@ -39,7 +39,9 @@ func Usage() {
   dujiao-api admin reset-2fa --username <name>            重置指定管理员的 2FA
   dujiao-api admin reset-password --username <name> [--password <new>]
                                                           重置管理员密码（超管忘记密码恢复用）
-                                                          不传 --password 时从 stdin 隐藏读入两次确认`)
+                                                          不传 --password 时从 stdin 隐藏读入两次确认
+  dujiao-api admin send-alert --to <email> [--subject <s>] [--body <b>]
+                                                          复用后台 SMTP 配置发送告警邮件（--body=- 从 stdin 读取）`)
 }
 
 // Run 分发 admin 子命令。args 是去掉 "admin" 之后的参数（os.Args[2:]）。

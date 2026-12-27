@@ -376,6 +376,20 @@ func runRollbackCommand(args []string) {
 // 后委托给 internal/admincmd 包，不启动 HTTP / worker / web 等服务。
 func runAdminSubcommand(args []string) {
 	cfg := config.Load()
+	if len(args) >= 1 && args[0] == "send-alert" {
+		if err := gormdb.InitDB(cfg.Database.Driver, cfg.Database.DSN, gormdb.DBPoolConfig{
+			MaxOpenConns:           cfg.Database.Pool.MaxOpenConns,
+			MaxIdleConns:           cfg.Database.Pool.MaxIdleConns,
+			ConnMaxLifetimeSeconds: cfg.Database.Pool.ConnMaxLifetimeSeconds,
+			ConnMaxIdleTimeSeconds: cfg.Database.Pool.ConnMaxIdleTimeSeconds,
+		}, cfg.Server.Mode); err != nil {
+			fmt.Fprintf(os.Stderr, "init db: %v\n", err)
+			admincmd.RunSendAlert(args[1:], cfg.Email, nil)
+			return
+		}
+		admincmd.RunSendAlert(args[1:], cfg.Email, gormdb.DB)
+		return
+	}
 	if err := gormdb.InitDB(cfg.Database.Driver, cfg.Database.DSN, gormdb.DBPoolConfig{
 		MaxOpenConns:           cfg.Database.Pool.MaxOpenConns,
 		MaxIdleConns:           cfg.Database.Pool.MaxIdleConns,
