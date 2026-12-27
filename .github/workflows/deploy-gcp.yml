@@ -113,7 +113,7 @@ jobs:
           STRICT="accept-new"
           [[ -n "$GCP_VM_HOST_KEY" ]] && STRICT="yes"
           SCP_OPTS=(-i ~/.ssh/deploy_key -P "$PORT" -o "StrictHostKeyChecking=${STRICT}" -o BatchMode=yes)
-          scp "${SCP_OPTS[@]}" dujiao-next.gz dujiao-next.gz.sha256 scripts/dujiao-next-watchdog.sh "${GCP_VM_USER}@${GCP_VM_HOST}:/tmp/"
+          scp "${SCP_OPTS[@]}" dujiao-next.gz dujiao-next.gz.sha256 scripts/dujiao-next-watchdog.sh "${GCP_VM_USER}@${GCP_VM_HOST}:staging/"
 
       - name: Atomic swap, restart, health check and rollback
         env:
@@ -130,50 +130,8 @@ jobs:
           STRICT="accept-new"
           [[ -n "$GCP_VM_HOST_KEY" ]] && STRICT="yes"
           SSH_OPTS=(-i ~/.ssh/deploy_key -p "$PORT" -o "StrictHostKeyChecking=${STRICT}" -o BatchMode=yes)
-          ssh "${SSH_OPTS[@]}" "${GCP_VM_USER}@${GCP_VM_HOST}" "sudo env APP_DIR='${APP_DIR}' PUBLIC_URL='${PUBLIC_URL}' bash -s" <<'EOF'
-          set -euo pipefail
-          cd /tmp
-          sha256sum -c dujiao-next.gz.sha256
-
-          mkdir -p /var/backups/dujiao-next
-          chmod 700 /var/backups/dujiao-next
-          if [[ -f "${APP_DIR}/db/dujiao.db" ]]; then
-            ts="$(date -u '+%Y%m%dT%H%M%SZ')"
-            sqlite3 "${APP_DIR}/db/dujiao.db" ".backup '/var/backups/dujiao-next/dujiao-${ts}.db'"
-            ls -1t /var/backups/dujiao-next/dujiao-*.db 2>/dev/null | tail -n +6 | xargs -r rm -f
+          if [[ -n "$PUBLIC_URL" ]]; then
+            ssh "${SSH_OPTS[@]}" "${GCP_VM_USER}@${GCP_VM_HOST}" sudo /usr/local/sbin/deploy-dujiao-next "$APP_DIR" "$PUBLIC_URL"
+          else
+            ssh "${SSH_OPTS[@]}" "${GCP_VM_USER}@${GCP_VM_HOST}" sudo /usr/local/sbin/deploy-dujiao-next "$APP_DIR"
           fi
-          if [[ -f "${APP_DIR}/dujiao-next" ]]; then
-            cp -p "${APP_DIR}/dujiao-next" /var/backups/dujiao-next/dujiao-next.prev
-          fi
-
-          gunzip -c /tmp/dujiao-next.gz > /tmp/dujiao-next.new
-          install -o dujiao -g dujiao -m 0755 /tmp/dujiao-next.new "${APP_DIR}/dujiao-next.new"
-          mv "${APP_DIR}/dujiao-next.new" "${APP_DIR}/dujiao-next"
-          install -o root -g root -m 0755 /tmp/dujiao-next-watchdog.sh /usr/local/bin/dujiao-next-watchdog.sh
-          rm -f /tmp/dujiao-next.gz /tmp/dujiao-next.gz.sha256 /tmp/dujiao-next.new /tmp/dujiao-next-watchdog.sh
-
-          systemctl restart dujiao-next
-
-          ok=0
-          for _ in $(seq 1 30); do
-            if curl -fsS --max-time 3 http://127.0.0.1:8080/health | grep -q '"ok"'; then
-              ok=1
-              break
-            fi
-            sleep 1
-          done
-          if [[ "$ok" -eq 1 && -n "$PUBLIC_URL" ]]; then
-            if ! curl -fsS --max-time 10 "$PUBLIC_URL" | grep -q '"ok"'; then
-              ok=0
-            fi
-          fi
-          if [[ "$ok" -ne 1 ]]; then
-            echo "Health check failed, rolling back binary" >&2
-            if [[ -f /var/backups/dujiao-next/dujiao-next.prev ]]; then
-              cp -p /var/backups/dujiao-next/dujiao-next.prev "${APP_DIR}/dujiao-next"
-              systemctl restart dujiao-next
-            fi
-            exit 1
-          fi
-          echo "Deploy succeeded and health check passed"
-          EOF
