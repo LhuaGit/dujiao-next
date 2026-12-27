@@ -3,7 +3,7 @@
   <article
     v-if="row"
     class="prow group relative cursor-pointer items-center gap-x-4 rounded-2xl bg-secondary/60 p-2 md:pr-3 focus-visible:outline-2 focus-visible:outline-primary max-md:flex max-md:gap-3 md:px-3"
-    :class="[rowColsClass, soldOut && 'opacity-55']"
+    :class="rowColsClass"
     :style="{ '--h': hue }"
     role="link"
     tabindex="0"
@@ -13,11 +13,13 @@
     <div class="flex min-w-0 items-center gap-3 max-md:flex-1">
       <div
         class="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl md:h-16 md:w-16"
-        :class="[hasImage ? 'bg-muted' : 'bg-[hsl(var(--h)_62%_94%)] dark:bg-[hsl(var(--h)_32%_17%)]', soldOut && 'grayscale']"
+        :class="hasImage ? 'bg-muted' : 'pcard-fallback'"
       >
-        <template v-if="hasImage">
+        <img v-if="hasImage && coverFill" :src="displayImageSrc" :alt="title" loading="lazy" decoding="async"
+          class="absolute inset-0 h-full w-full object-cover" @load="onImageLoad" @error="handleImageError" />
+        <template v-else-if="hasImage">
           <img :src="displayImageSrc" alt="" aria-hidden="true" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full scale-150 object-cover opacity-60 blur-lg saturate-150" />
-          <img :src="displayImageSrc" :alt="title" loading="lazy" decoding="async" class="pcard-tile relative h-9 w-9 rounded-lg object-cover md:h-10 md:w-10" @error="handleImageError" />
+          <img :src="displayImageSrc" :alt="title" loading="lazy" decoding="async" class="pcard-tile relative h-9 w-9 rounded-lg object-cover md:h-10 md:w-10" @load="onImageLoad" @error="handleImageError" />
         </template>
         <span v-else aria-hidden="true" class="text-xl font-extrabold text-[hsl(var(--h)_55%_38%)] dark:text-[hsl(var(--h)_55%_76%)]">{{ monogram }}</span>
       </div>
@@ -85,7 +87,7 @@
   <article
     v-else
     class="pcard theme-float group relative flex h-full cursor-pointer flex-col rounded-[22px] bg-card p-1.5 text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-    :class="[lead && 'col-span-2 max-md:flex-row md:row-span-2 md:p-2', soldOut && 'opacity-60']"
+    :class="lead && 'col-span-2 max-md:flex-row md:row-span-2 md:p-2'"
     :style="{ '--h': hue }"
     role="link"
     tabindex="0"
@@ -96,11 +98,14 @@
       class="relative grid shrink-0 place-items-center overflow-hidden rounded-2xl"
       :class="[
         lead ? 'max-md:aspect-square max-md:w-[42%] md:min-h-32 md:flex-1' : 'aspect-[16/10]',
-        hasImage ? 'bg-muted' : 'bg-[hsl(var(--h)_62%_94%)] dark:bg-[hsl(var(--h)_32%_17%)]',
-        soldOut && 'grayscale',
+        hasImage ? 'bg-muted' : 'pcard-fallback',
       ]"
     >
-      <template v-if="hasImage">
+      <!-- 横版封面（宽高比接近卡片）直接铺满；方形图标类图片仍按原样浮在虚化底色上 -->
+      <img v-if="hasImage && coverFill" :src="displayImageSrc" :alt="title" loading="lazy" decoding="async"
+        class="pcard-cover absolute inset-0 h-full w-full object-cover"
+        @load="onImageLoad" @error="handleImageError" />
+      <template v-else-if="hasImage">
         <!-- 同一张图放大模糊，给托盘染上商品自己的色调 -->
         <img :src="displayImageSrc" alt="" aria-hidden="true" loading="lazy" decoding="async"
           class="absolute inset-0 h-full w-full scale-150 object-cover opacity-50 blur-2xl saturate-150" />
@@ -109,7 +114,7 @@
           <img :src="displayImageSrc" :alt="title" loading="lazy" decoding="async"
             class="pcard-tile h-[62%] w-auto max-w-[80%] rounded-xl object-cover"
             :class="lead && 'md:h-[56%] md:rounded-2xl'"
-            @error="handleImageError" />
+            @load="onImageLoad" @error="handleImageError" />
         </div>
       </template>
       <span v-else role="img" :aria-label="title"
@@ -122,24 +127,27 @@
     </div>
 
     <div class="flex min-w-0 flex-1 flex-col px-2.5 pb-2 pt-3" :class="lead && 'md:flex-none md:px-3.5 md:pb-3 md:pt-4'">
-      <h3 class="line-clamp-2 text-sm font-semibold leading-snug" :class="lead && 'max-md:text-base md:line-clamp-1 md:text-xl md:tracking-tight'">
+      <h3 class="line-clamp-2 text-sm font-semibold leading-snug tracking-tight" :class="lead ? 'max-md:text-base md:line-clamp-1 md:text-xl' : 'min-h-[2lh]'">
         {{ title }}
       </h3>
       <p v-if="lead && description" class="mt-1 hidden truncate text-[13px] text-muted-foreground md:block">
         {{ description }}
       </p>
-      <div class="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted-foreground">
+      <div class="mt-1.5 flex items-center justify-between gap-x-2 text-xs text-muted-foreground">
         <span class="inline-flex min-w-0 items-center gap-1">
           <Zap v-if="product.fulfillment_type === 'auto'" class="h-3 w-3 shrink-0 fill-current text-info" aria-hidden="true" />
           <Clock v-else class="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-300" aria-hidden="true" />
-          <span class="shrink-0">{{ getFulfillmentTypeLabel(product.fulfillment_type) }}</span>
-          <span v-for="(tag, tagIndex) in (product.tags ?? []).slice(0, maxTags)" :key="tagIndex"
-            class="min-w-0 truncate rounded bg-secondary px-1.5 leading-5">
-            {{ tag }}
-          </span>
+          <span class="truncate">{{ getFulfillmentTypeLabel(product.fulfillment_type) }}</span>
         </span>
         <span v-if="product.stock_status === 'low_stock'" class="shrink-0 font-medium text-warning">
           {{ getStockStatusLabel(product) }}
+        </span>
+      </div>
+      <!-- 标签单独一行：放不下的整枚折到下一行并被裁掉，不出现被截断的半个标签 -->
+      <div v-if="tags.length" class="mt-1.5 flex h-5 flex-wrap gap-1 overflow-hidden text-[11px] text-muted-foreground">
+        <span v-for="(tag, tagIndex) in tags" :key="tagIndex"
+          class="whitespace-nowrap rounded-md bg-secondary px-1.5 leading-5">
+          {{ tag }}
         </span>
       </div>
 
@@ -272,12 +280,25 @@ const imageCandidates = computed<string[]>(() => {
 const displayImageSrc = computed(() => imageCandidates.value[attemptIdx.value] ?? '')
 const hasImage = computed(() => Boolean(displayImageSrc.value) && !imageErrored.value)
 
+const tags = computed<string[]>(() => (props.product?.tags ?? []).slice(0, props.maxTags))
+
+// 横版图（宽高比 ≥ 1.25，如 4:3、16:9 封面）铺满封面区；方形 / 竖版的 logo 类图片保持浮起的小图样式
+const coverFill = ref(false)
+const onImageLoad = (event: Event) => {
+  const img = event.target as HTMLImageElement
+  if (img.naturalWidth && img.naturalHeight) {
+    coverFill.value = img.naturalWidth / img.naturalHeight >= 1.25
+  }
+}
+
 watch(imageCandidates, () => {
   attemptIdx.value = 0
   imageErrored.value = false
+  coverFill.value = false
 }, { deep: true })
 
 const handleImageError = () => {
+  coverFill.value = false
   if (attemptIdx.value < imageCandidates.value.length - 1) {
     attemptIdx.value++
   } else {
@@ -296,6 +317,22 @@ const handleImageError = () => {
   transition: transform 350ms var(--ui-ease-out);
 }
 
+.pcard-cover {
+  transition: transform 500ms var(--ui-ease-out);
+}
+
+/* 无图兜底：由商品 id 派生的双色相柔和渐变，比单色底更有层次 */
+.pcard-fallback {
+  background:
+    radial-gradient(120% 90% at 100% 0%, hsl(calc(var(--h) + 40) 75% 88% / 0.9), transparent 60%),
+    linear-gradient(135deg, hsl(var(--h) 65% 95%), hsl(var(--h) 55% 88%));
+}
+.dark .pcard-fallback {
+  background:
+    radial-gradient(120% 90% at 100% 0%, hsl(calc(var(--h) + 40) 40% 24% / 0.9), transparent 60%),
+    linear-gradient(135deg, hsl(var(--h) 30% 16%), hsl(var(--h) 34% 21%));
+}
+
 @media (hover: hover) {
   .pcard:hover {
     transform: translateY(-3px);
@@ -306,6 +343,9 @@ const handleImageError = () => {
   }
   .pcard:hover .pcard-tile {
     transform: scale(1.06) rotate(-2deg);
+  }
+  .pcard:hover .pcard-cover {
+    transform: scale(1.04);
   }
   .pcard:hover .pcard-cart:not(:disabled) {
     background: var(--ui-text-primary);
@@ -349,7 +389,8 @@ const handleImageError = () => {
 
 @media (prefers-reduced-motion: reduce) {
   .pcard,
-  .pcard-tile {
+  .pcard-tile,
+  .pcard-cover {
     transition: none;
   }
 }

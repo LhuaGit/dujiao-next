@@ -8,9 +8,12 @@
       @touchstart.passive="onTouchStart"
       @touchend.passive="onTouchEnd"
     >
-      <template v-if="shownImage">
+      <img v-if="shownImage && coverFill" :src="currentImage" :alt="productTitle"
+        @load="onImageLoad" @error="failedImage = currentImage"
+        class="absolute inset-0 h-full w-full object-cover" />
+      <template v-else-if="shownImage">
         <img :src="currentImage" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full scale-150 object-cover opacity-50 blur-3xl saturate-150" />
-        <img :src="currentImage" :alt="productTitle" @error="failedImage = currentImage" class="stage-tile relative max-h-full min-h-[55%] max-w-full rounded-2xl object-contain" />
+        <img :src="currentImage" :alt="productTitle" @load="onImageLoad" @error="failedImage = currentImage" class="stage-tile relative max-h-full min-h-[55%] max-w-full rounded-2xl object-contain" />
       </template>
       <span v-else class="select-none text-8xl font-black text-[hsl(var(--h)_55%_38%)] md:text-[160px] dark:text-[hsl(var(--h)_60%_76%)]" aria-hidden="true">
         {{ Array.from(productTitle.trim())[0] }}
@@ -35,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { placeholderHue } from '../../utils/image'
 
 const props = defineProps<{
@@ -54,6 +57,18 @@ const hue = computed(() => placeholderHue(props.productId))
 // 图片加载失败时退回首字母占位，与商品卡一致
 const failedImage = ref('')
 const shownImage = computed(() => (props.currentImage !== failedImage.value ? props.currentImage : ''))
+
+// 横版封面（宽高比 ≥ 1.25）铺满展示区，与商品卡一致；切图后重新判断
+const coverFill = ref(false)
+const onImageLoad = (event: Event) => {
+  const img = event.target as HTMLImageElement
+  if (img.naturalWidth && img.naturalHeight) {
+    coverFill.value = img.naturalWidth / img.naturalHeight >= 1.25
+  }
+}
+watch(() => props.currentImage, () => {
+  coverFill.value = false
+})
 
 // 左右滑动切图
 let touchStartX = 0
