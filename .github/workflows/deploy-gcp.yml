@@ -1,0 +1,179 @@
+name: deploy-gcp
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag, or commit to deploy (default: current ref)'
+        required: false
+        default: ''
+  # 配置好仓库 Secrets 后，可取消下面注释以在推送 main 时自动部署：
+  # push:
+  #   branches:
+  #     - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-gcp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy to GCP VM
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.sha }}
+
+      - name: Validate required secrets
+        env:
+          GCP_VM_HOST: ${{ secrets.GCP_VM_HOST }}
+          GCP_VM_USER: ${{ secrets.GCP_VM_USER }}
+          GCP_VM_SSH_KEY: ${{ secrets.GCP_VM_SSH_KEY }}
+        run: |
+          missing=()
+          [[ -n "$GCP_VM_HOST" ]] || missing+=(GCP_VM_HOST)
+          [[ -n "$GCP_VM_USER" ]] || missing+=(GCP_VM_USER)
+          [[ -n "$GCP_VM_SSH_KEY" ]] || missing+=(GCP_VM_SSH_KEY)
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "::error::Missing required GitHub Secrets: ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.11.1'
+
+      - name: Install and build frontends
+        run: |
+          (cd frontend/admin && pnpm install --frozen-lockfile && pnpm run build:fullstack)
+          (cd frontend/user  && pnpm install --frozen-lockfile && pnpm run build)
+
+      - name: Embed frontend assets
+        run: |
+          rm -rf internal/web/dist
+          mkdir -p internal/web/dist
+          cp -r frontend/admin/dist internal/web/dist/admin
+          cp -r frontend/user/dist  internal/web/dist/user
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run Go tests for server and admincmd
+        run: |
+          go vet ./...
+          go test ./cmd/server/... ./internal/admincmd/... ./internal/architecture/...
+
+      - name: Build fullstack binary
+        run: |
+          VERSION="sha-$(git rev-parse --short=7 HEAD)"
+          CGO_ENABLED=0 go build -trimpath -tags release,fullstack \
+            -ldflags="-s -w -X github.com/dujiao-next/internal/version.Version=${VERSION} -X github.com/dujiao-next/internal/version.BuildType=release" \
+            -o dujiao-next ./cmd/server
+          gzip -c dujiao-next > dujiao-next.gz
+          sha256sum dujiao-next.gz > dujiao-next.gz.sha256
+
+      - name: Configure SSH
+        env:
+          GCP_VM_SSH_KEY: ${{ secrets.GCP_VM_SSH_KEY }}
+          GCP_VM_HOST_KEY: ${{ secrets.GCP_VM_HOST_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$GCP_VM_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [[ -n "$GCP_VM_HOST_KEY" ]]; then
+            printf '%s\n' "$GCP_VM_HOST_KEY" > ~/.ssh/known_hosts
+            chmod 644 ~/.ssh/known_hosts
+          fi
+
+      - name: Upload artifacts to GCP VM
+        env:
+          GCP_VM_HOST: ${{ secrets.GCP_VM_HOST }}
+          GCP_VM_USER: ${{ secrets.GCP_VM_USER }}
+          GCP_VM_PORT: ${{ secrets.GCP_VM_PORT }}
+          GCP_VM_HOST_KEY: ${{ secrets.GCP_VM_HOST_KEY }}
+        run: |
+          PORT="${GCP_VM_PORT:-22}"
+          STRICT="accept-new"
+          [[ -n "$GCP_VM_HOST_KEY" ]] && STRICT="yes"
+          SCP_OPTS=(-i ~/.ssh/deploy_key -P "$PORT" -o "StrictHostKeyChecking=${STRICT}" -o BatchMode=yes)
+          scp "${SCP_OPTS[@]}" dujiao-next.gz dujiao-next.gz.sha256 scripts/dujiao-next-watchdog.sh "${GCP_VM_USER}@${GCP_VM_HOST}:/tmp/"
+
+      - name: Atomic swap, restart, health check and rollback
+        env:
+          GCP_VM_HOST: ${{ secrets.GCP_VM_HOST }}
+          GCP_VM_USER: ${{ secrets.GCP_VM_USER }}
+          GCP_VM_PORT: ${{ secrets.GCP_VM_PORT }}
+          GCP_VM_HOST_KEY: ${{ secrets.GCP_VM_HOST_KEY }}
+          GCP_APP_DIR: ${{ secrets.GCP_APP_DIR }}
+          HEALTH_CHECK_URL: ${{ secrets.HEALTH_CHECK_URL }}
+        run: |
+          PORT="${GCP_VM_PORT:-22}"
+          APP_DIR="${GCP_APP_DIR:-/opt/dujiao-next}"
+          PUBLIC_URL="${HEALTH_CHECK_URL:-}"
+          STRICT="accept-new"
+          [[ -n "$GCP_VM_HOST_KEY" ]] && STRICT="yes"
+          SSH_OPTS=(-i ~/.ssh/deploy_key -p "$PORT" -o "StrictHostKeyChecking=${STRICT}" -o BatchMode=yes)
+          ssh "${SSH_OPTS[@]}" "${GCP_VM_USER}@${GCP_VM_HOST}" "sudo env APP_DIR='${APP_DIR}' PUBLIC_URL='${PUBLIC_URL}' bash -s" <<'EOF'
+          set -euo pipefail
+          cd /tmp
+          sha256sum -c dujiao-next.gz.sha256
+
+          mkdir -p /var/backups/dujiao-next
+          chmod 700 /var/backups/dujiao-next
+          if [[ -f "${APP_DIR}/db/dujiao.db" ]]; then
+            ts="$(date -u '+%Y%m%dT%H%M%SZ')"
+            sqlite3 "${APP_DIR}/db/dujiao.db" ".backup '/var/backups/dujiao-next/dujiao-${ts}.db'"
+            ls -1t /var/backups/dujiao-next/dujiao-*.db 2>/dev/null | tail -n +6 | xargs -r rm -f
+          fi
+          if [[ -f "${APP_DIR}/dujiao-next" ]]; then
+            cp -p "${APP_DIR}/dujiao-next" /var/backups/dujiao-next/dujiao-next.prev
+          fi
+
+          gunzip -c /tmp/dujiao-next.gz > /tmp/dujiao-next.new
+          install -o dujiao -g dujiao -m 0755 /tmp/dujiao-next.new "${APP_DIR}/dujiao-next.new"
+          mv "${APP_DIR}/dujiao-next.new" "${APP_DIR}/dujiao-next"
+          install -o root -g root -m 0755 /tmp/dujiao-next-watchdog.sh /usr/local/bin/dujiao-next-watchdog.sh
+          rm -f /tmp/dujiao-next.gz /tmp/dujiao-next.gz.sha256 /tmp/dujiao-next.new /tmp/dujiao-next-watchdog.sh
+
+          systemctl restart dujiao-next
+
+          ok=0
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 3 http://127.0.0.1:8080/health | grep -q '"ok"'; then
+              ok=1
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ok" -eq 1 && -n "$PUBLIC_URL" ]]; then
+            if ! curl -fsS --max-time 10 "$PUBLIC_URL" | grep -q '"ok"'; then
+              ok=0
+            fi
+          fi
+          if [[ "$ok" -ne 1 ]]; then
+            echo "Health check failed, rolling back binary" >&2
+            if [[ -f /var/backups/dujiao-next/dujiao-next.prev ]]; then
+              cp -p /var/backups/dujiao-next/dujiao-next.prev "${APP_DIR}/dujiao-next"
+              systemctl restart dujiao-next
+            fi
+            exit 1
+          fi
+          echo "Deploy succeeded and health check passed"
+          EOF
