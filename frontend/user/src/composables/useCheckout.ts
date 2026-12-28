@@ -128,7 +128,7 @@ export function useCheckout() {
   // 分销白标店内后端会清零优惠券/促销/会员/批发等所有折扣（reseller 定价为固定加价），
   // 据此在结算页隐藏优惠券输入与恒为 0 的折扣预览行，避免买家填了无效优惠码。
   const isResellerTenant = computed(() => appStore.isResellerTenant)
-  const showBalanceOption = computed(() => userAuthStore.isAuthenticated)
+  const showBalanceOption = computed(() => false)
   const expectedWalletPaidCents = computed(() => {
     if (!showBalanceOption.value || !useBalance.value) return 0
     const balance = amountToCents(walletBalance.value)
@@ -144,6 +144,7 @@ export function useCheckout() {
   const expectedWalletPaidDisplay = computed(() => formatPrice(centsToAmount(expectedWalletPaidCents.value), previewCurrency.value))
   const expectedOnlinePayDisplay = computed(() => formatPrice(centsToAmount(expectedOnlinePayCents.value), previewCurrency.value))
   const requiresOnlineChannel = computed(() => {
+    if (!showBalanceOption.value) return true
     if (!userAuthStore.isAuthenticated) return true
     if (!useBalance.value) return true
     return expectedOnlinePayCents.value > 0
@@ -834,7 +835,7 @@ export function useCheckout() {
       const payload = {
         ...buildOrderPayload(),
         channel_id: requiresOnlineChannel.value ? (selectedChannelId.value || undefined) : undefined,
-        use_balance: useBalance.value,
+        use_balance: showBalanceOption.value ? useBalance.value : false,
       }
 
       let responseData: any
@@ -890,7 +891,7 @@ export function useCheckout() {
   )
 
   watch(walletOnlyPayment, (v) => {
-    if (v) useBalance.value = true
+    if (v && showBalanceOption.value) useBalance.value = true
   }, { immediate: true })
 
   watch(normalizedCouponCode, (value, previous) => {
@@ -926,7 +927,7 @@ export function useCheckout() {
   )
 
   const loadWalletBalance = async () => {
-    if (!userAuthStore.isAuthenticated) return
+    if (!showBalanceOption.value || !userAuthStore.isAuthenticated) return
     walletLoading.value = true
     try {
       const response = await walletAPI.account()
