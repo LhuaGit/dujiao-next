@@ -1108,6 +1108,20 @@ server {
 
     client_max_body_size 50m;
 
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 256;
+    gzip_types
+        text/plain
+        text/css
+        text/javascript
+        application/javascript
+        application/json
+        application/xml
+        image/svg+xml;
+
     location / {
         proxy_pass http://127.0.0.1:${app_port};
         proxy_http_version 1.1;

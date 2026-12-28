@@ -34,9 +34,19 @@ export default defineConfig(({ mode }) => ({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-qrcode': ['qrcode'],
-          'vendor-vue-i18n': ['vue-i18n'],
+        // 合并碎片化的小 chunk（如几十个几百字节的图标和工具模块），减少首屏请求排队
+        experimentalMinChunkSize: 10_000,
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/')
+          if (normalized.includes('/node_modules/qrcode/')) {
+            return 'vendor-qrcode'
+          }
+          if (normalized.includes('/node_modules/vue-i18n/') || normalized.includes('/node_modules/@intlify/')) {
+            return 'vendor-vue-i18n'
+          }
+          if (normalized.includes('/node_modules/lucide-vue-next/')) {
+            return 'vendor-icons'
+          }
         },
       },
     },

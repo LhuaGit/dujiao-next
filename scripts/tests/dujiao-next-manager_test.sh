@@ -242,6 +242,10 @@ acme_site=$(render_acme_site "shop.example.com")
 assert_contains "ACME site exposes only challenge root" "$acme_site" "location ^~ /.well-known/acme-challenge/"
 assert_contains "ACME site rejects storefront traffic" "$acme_site" "return 404;"
 final_site=$(render_final_nginx_site "shop.example.com" 8080 "dujiao-next-cert")
+assert_contains "final site enables HTTP/2" "$final_site" "listen 443 ssl http2;"
+assert_contains "final site enables Gzip" "$final_site" "gzip on;"
+assert_contains "final site enables Gzip for proxied responses" "$final_site" "gzip_proxied any;"
+assert_contains "final site compresses JS/CSS/JSON/SVG" "$final_site" "text/javascript"
 assert_contains "final site proxies only to loopback" "$final_site" "proxy_pass http://127.0.0.1:8080;"
 assert_contains "final site redirects HTTP to HTTPS" "$final_site" 'return 301 https://$host$request_uri;'
 assert_not_contains "final site does not force HSTS" "$final_site" "Strict-Transport-Security"

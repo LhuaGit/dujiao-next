@@ -1,11 +1,15 @@
 package httpserver
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 func TestSetupRouterDelegatesRouteDomains(t *testing.T) {
@@ -210,4 +214,71 @@ func readRouterSource(t *testing.T, path string) string {
 		t.Fatalf("read router source %s: %v", path, err)
 	}
 	return string(raw)
+}
+
+func TestRegisterUploadsRouteSetsCacheAndSecurityHeaders(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	uploadsDir := t.TempDir()
+	imgPath := filepath.Join(uploadsDir, "product", "2026", "hero.webp")
+	if err := os.MkdirAll(filepath.Dir(imgPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(imgPath, []byte("fake-webp"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	svgPath := filepath.Join(uploadsDir, "icon.svg")
+	if err := os.WriteFile(svgPath, []byte("<svg></svg>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	engine := gin.New()
+	registerUploadsRoute(engine, uploadsDir)
+
+	t.Run("existing image gets Cache-Control and security headers", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/uploads/product/2026/hero.webp", nil)
+		resp := httptest.NewRecorder()
+		engine.ServeHTTP(resp, req)
+
+		if resp.Code != http.StatusOK {
+			t.Fatalf("status=%d, want 200", resp.Code)
+		}
+		if got := resp.Header().Get("Cache-Control"); got != uploadsCacheControl {
+			t.Fatalf("Cache-Control=%q, want %q", got, uploadsCacheControl)
+		}
+		if got := resp.Header().Get("Content-Security-Policy"); got != "sandbox; script-src 'none'" {
+			t.Fatalf("CSP=%q, want sandbox", got)
+		}
+		if got := resp.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Fatalf("X-Content-Type-Options=%q, want nosniff", got)
+		}
+	})
+
+	t.Run("svg forces attachment download and keeps Cache-Control", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/uploads/icon.svg", nil)
+		resp := httptest.NewRecorder()
+		engine.ServeHTTP(resp, req)
+
+		if resp.Code != http.StatusOK {
+			t.Fatalf("status=%d, want 200", resp.Code)
+		}
+		if got := resp.Header().Get("Content-Disposition"); got != "attachment" {
+			t.Fatalf("Content-Disposition=%q, want attachment", got)
+		}
+		if got := resp.Header().Get("Cache-Control"); got != uploadsCacheControl {
+			t.Fatalf("Cache-Control=%q, want %q", got, uploadsCacheControl)
+		}
+	})
+
+	t.Run("missing file does not set Cache-Control", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/uploads/product/2026/missing.webp", nil)
+		resp := httptest.NewRecorder()
+		engine.ServeHTTP(resp, req)
+
+		if resp.Code != http.StatusNotFound {
+			t.Fatalf("status=%d, want 404", resp.Code)
+		}
+		if got := resp.Header().Get("Cache-Control"); got != "" {
+			t.Fatalf("Cache-Control=%q on 404, want empty", got)
+		}
+	})
 }

@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -250,16 +252,7 @@ func SetupRouter(cfg *config.Config, c *container.Container) *gin.Engine {
 	r.Use(middleware.CallbackRouteMiddleware(c.SettingService, paymentCallbackHandler, paymentWebhookHandler, upstreamHandler))
 
 	// 静态文件服务（上传的图片）必须放在前面。
-	// 所有上传文件一律禁止脚本：即使上传校验被绕过（如 telegram 场景不限扩展名、上游图片），
-	// 直接打开 /uploads/x.html 也不会在站点源下执行脚本；<img src> 引用不受影响。
-	// SVG 额外强制下载。
-	r.Group("/uploads", func(c *gin.Context) {
-		c.Header("Content-Security-Policy", "sandbox; script-src 'none'")
-		c.Header("X-Content-Type-Options", "nosniff")
-		if strings.EqualFold(path.Ext(c.Request.URL.Path), ".svg") {
-			c.Header("Content-Disposition", "attachment")
-		}
-	}).Static("/", "./uploads")
+	registerUploadsRoute(r, "./uploads")
 
 	// SEO 资源（动态生成）。
 	sitemaptransport.RegisterRoutes(r, sitemaptransport.NewHandler(c.SitemapService, sitemapbrand.New(c.SettingService)))
@@ -297,6 +290,31 @@ func SetupRouter(cfg *config.Config, c *container.Container) *gin.Engine {
 	}
 
 	return r
+}
+
+const uploadsCacheControl = "public, max-age=604800"
+
+// registerUploadsRoute 挂载 /uploads 静态资源并附加安全头与缓存头。
+// 所有上传文件一律禁止脚本：即使上传校验被绕过（如 telegram 场景不限扩展名、上游图片），
+// 直接打开 /uploads/x.html 也不会在站点源下执行脚本；<img src> 引用不受影响。
+// SVG 额外强制下载；仅对存在的真实文件下发 Cache-Control，避免 CDN 缓存 404。
+func registerUploadsRoute(r *gin.Engine, rootDir string) {
+	r.Group("/uploads", func(c *gin.Context) {
+		c.Header("Content-Security-Policy", "sandbox; script-src 'none'")
+		c.Header("X-Content-Type-Options", "nosniff")
+		if strings.EqualFold(path.Ext(c.Request.URL.Path), ".svg") {
+			c.Header("Content-Disposition", "attachment")
+		}
+		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
+			cleaned := path.Clean("/" + strings.TrimPrefix(c.Request.URL.Path, "/uploads"))
+			if cleaned != "/" {
+				fsPath := filepath.Join(rootDir, filepath.FromSlash(strings.TrimPrefix(cleaned, "/")))
+				if info, err := os.Stat(fsPath); err == nil && !info.IsDir() {
+					c.Header("Cache-Control", uploadsCacheControl)
+				}
+			}
+		}
+	}).Static("/", rootDir)
 }
 
 func configureTrustedProxies(engine *gin.Engine, trustedProxies []string) error {
