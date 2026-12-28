@@ -6,7 +6,7 @@
         <div v-if="bannerLoading" class="theme-skeleton" :class="[bannerSizeClass, showNewsPanel ? 'lg:col-span-8' : 'lg:col-span-12']"></div>
         <div
           v-else
-          class="relative isolate flex flex-col justify-end overflow-hidden bg-neutral-900 p-5 md:p-9"
+          class="relative isolate flex flex-col justify-end overflow-hidden bg-neutral-900 p-4 sm:p-5 md:p-9"
           :class="[bannerSizeClass, showNewsPanel ? 'lg:col-span-8' : 'lg:col-span-12']"
           @touchstart="onBannerTouchStart"
           @touchend="onBannerTouchEnd"
@@ -17,7 +17,7 @@
           <!-- 只压暗文字所在的左下角，图片其余部分保持原色 -->
           <div class="absolute inset-0 -z-10 bg-gradient-to-tr from-black/65 via-black/20 to-transparent"></div>
 
-          <h1 class="hero-title line-clamp-2 max-w-[16em] text-2xl font-bold text-white md:text-[40px]">{{ heroTitle }}</h1>
+          <h1 class="hero-title text-balance line-clamp-2 max-w-[16em] text-[20px] leading-tight sm:text-2xl font-bold text-white md:text-[40px]">{{ heroTitle }}</h1>
           <p class="mt-2.5 hidden max-w-xl truncate text-[15px] text-white/80 md:block">{{ heroSubtitle }}</p>
           <button
             type="button"

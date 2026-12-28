@@ -38,9 +38,9 @@
         <!-- Links -->
         <div>
           <h4 class="text-foreground font-bold mb-6">{{ t('footer.quickLinks') }}</h4>
-          <ul class="space-y-3 text-sm">
+          <ul class="space-y-1 md:space-y-3 text-sm">
             <li v-for="item in quickLinks" :key="item.path">
-              <router-link :to="item.path" class="text-muted-foreground hover:text-foreground transition-colors flex items-center gap-2 group">
+              <router-link :to="item.path" class="text-muted-foreground hover:text-foreground transition-colors flex min-h-[36px] md:min-h-0 items-center gap-2 group">
                 <component :is="item.icon" class="w-4 h-4 shrink-0 opacity-50 group-hover:opacity-80 transition-opacity" />
                 {{ t(item.label) }}
               </router-link>
@@ -93,8 +93,8 @@
         </div>
         <div class="flex flex-col items-center gap-2 md:items-end">
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 justify-center md:justify-end">
-            <router-link to="/privacy" class="hover:text-gray-900 dark:hover:text-gray-400">{{ t('footer.privacy') || 'Privacy Policy' }}</router-link>
-            <router-link to="/terms" class="hover:text-gray-900 dark:hover:text-gray-400">{{ t('footer.terms') || 'Terms of Service' }}</router-link>
+            <router-link to="/privacy" class="inline-flex min-h-[36px] md:min-h-0 items-center hover:text-gray-900 dark:hover:text-gray-400">{{ t('footer.privacy') || 'Privacy Policy' }}</router-link>
+            <router-link to="/terms" class="inline-flex min-h-[36px] md:min-h-0 items-center hover:text-gray-900 dark:hover:text-gray-400">{{ t('footer.terms') || 'Terms of Service' }}</router-link>
           </div>
           <div v-if="footerLinks.length" class="flex flex-wrap items-center gap-x-4 gap-y-1 justify-center md:justify-end">
             <a

@@ -141,7 +141,7 @@
                 />
                 <button
                   type="button"
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
                   :aria-label="showPassword ? t('auth.common.hidePassword') : t('auth.common.showPassword')"
                   @click="showPassword = !showPassword"
                 >
@@ -173,14 +173,14 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <label class="inline-flex items-center gap-2">
+            <label class="inline-flex min-h-[36px] items-center gap-2">
               <Checkbox v-model="rememberMe" />
               {{ t('auth.login.rememberMe') }}
             </label>
             <router-link
               v-if="emailVerificationEnabled"
               to="/auth/forgot"
-              class="font-medium text-muted-foreground transition-colors hover:text-foreground"
+              class="inline-flex min-h-[36px] items-center font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               {{ t('auth.login.forgot') }}
             </router-link>
@@ -257,7 +257,7 @@
       <div v-if="registrationEnabled" class="mt-4 text-center">
         <router-link
           :to="registerLink"
-          class="text-sm font-medium text-foreground underline-offset-4 hover:underline"
+          class="inline-flex min-h-[36px] items-center text-sm font-medium text-foreground underline-offset-4 hover:underline"
         >
           {{ t('auth.login.noAccount') }}
         </router-link>

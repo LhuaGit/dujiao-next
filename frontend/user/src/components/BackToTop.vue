@@ -12,7 +12,8 @@
       variant="secondary"
       size="icon"
       @click="scrollToTop"
-      class="back-to-top fixed right-4 md:right-6 z-30 lg:z-40 h-11 w-11 rounded-full border shadow-lg transition-all hover:shadow-xl hover:-translate-y-0.5 [&_svg]:size-5"
+      class="back-to-top fixed right-3 md:right-6 z-30 lg:z-40 h-10 w-10 md:h-11 md:w-11 rounded-full border shadow-lg transition-all hover:shadow-xl hover:-translate-y-0.5 [&_svg]:size-5"
+      :class="isProductDetail && 'back-to-top-detail'"
       :aria-label="t('common.backToTop')"
     >
       <ChevronUp />
@@ -21,13 +22,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ChevronUp } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 
+const route = useRoute()
 const { t } = useI18n()
 const visible = ref(false)
+const isProductDetail = computed(() => route.name === 'product-detail')
 
 const onScroll = () => {
   visible.value = window.scrollY > 400
@@ -44,10 +48,15 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
 <style scoped>
 /* Mobile: sit above bottom nav (h-14 = 3.5rem) + safe area, with breathing room */
 .back-to-top {
-  bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px) + 1rem);
+  bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px) + 0.75rem);
+}
+/* Product detail replaces MobileBottomNav with taller ProductMobileBar (~4.5rem) */
+.back-to-top-detail {
+  bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px) + 0.75rem);
 }
 @media (min-width: 1024px) {
-  .back-to-top {
+  .back-to-top,
+  .back-to-top-detail {
     bottom: 1.5rem;
   }
 }

@@ -86,7 +86,7 @@
               <div class="h-3 w-16 rounded theme-skeleton"></div>
               <div class="flex items-end justify-between pt-3">
                 <div class="h-6 w-20 rounded theme-skeleton"></div>
-                <div class="h-[34px] w-[34px] rounded-full theme-skeleton"></div>
+                <div class="h-9 w-9 rounded-full theme-skeleton"></div>
               </div>
             </div>
           </div>
@@ -254,7 +254,7 @@ const groups = useProductListGroups(products, categoryMap)
 
 // 大屏左侧有分类栏，网格比通栏时少一列
 const isList = computed(() => props.layout === 'list')
-const gridClass = 'grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
+const gridClass = 'grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-3 md:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
 // 大卡占 2 列 2 行，分类里商品凑不满两行时旁边会留空，所以够多才放大首位
 const LEAD_MIN_GROUP_SIZE = 7
 

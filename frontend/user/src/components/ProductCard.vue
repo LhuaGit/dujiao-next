@@ -87,7 +87,7 @@
   <article
     v-else
     class="pcard theme-float group relative flex h-full cursor-pointer flex-col rounded-[22px] bg-card p-1.5 text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-    :class="lead && 'col-span-2 max-md:flex-row md:row-span-2 md:p-2'"
+    :class="lead && 'min-[360px]:col-span-2 min-[360px]:max-md:flex-row md:row-span-2 md:p-2'"
     :style="{ '--h': hue }"
     role="link"
     tabindex="0"
@@ -97,7 +97,7 @@
     <div
       class="relative grid shrink-0 place-items-center overflow-hidden rounded-2xl"
       :class="[
-        lead ? 'max-md:aspect-square max-md:w-[42%] md:min-h-32 md:flex-1' : 'aspect-[16/10]',
+        lead ? 'max-[359px]:aspect-[16/10] min-[360px]:max-md:aspect-square min-[360px]:max-md:w-[42%] md:min-h-32 md:flex-1' : 'aspect-[16/10]',
         hasImage ? 'bg-muted' : 'pcard-fallback',
       ]"
     >
@@ -133,11 +133,11 @@
       <p v-if="lead && description" class="mt-1 hidden truncate text-[13px] text-muted-foreground md:block">
         {{ description }}
       </p>
-      <div class="mt-1.5 flex items-center justify-between gap-x-2 text-xs text-muted-foreground">
+      <div class="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
         <span class="inline-flex min-w-0 items-center gap-1">
           <Zap v-if="product.fulfillment_type === 'auto'" class="h-3 w-3 shrink-0 fill-current text-info" aria-hidden="true" />
           <Clock v-else class="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-300" aria-hidden="true" />
-          <span class="truncate">{{ getFulfillmentTypeLabel(product.fulfillment_type) }}</span>
+          <span class="whitespace-nowrap">{{ getFulfillmentTypeLabel(product.fulfillment_type) }}</span>
         </span>
         <span v-if="product.stock_status === 'low_stock'" class="shrink-0 font-medium text-warning">
           {{ getStockStatusLabel(product) }}
@@ -151,21 +151,21 @@
         </span>
       </div>
 
-      <div class="mt-auto flex items-end justify-between gap-2 pt-3">
-        <div class="flex min-w-0 flex-col tabular-nums">
+      <div class="mt-auto flex items-end justify-between gap-1.5 sm:gap-2 pt-3">
+        <div class="flex min-w-0 flex-1 flex-col overflow-hidden tabular-nums">
           <span v-if="price.discounted" class="theme-price-original truncate text-[11px] leading-tight"
             :aria-label="t('products.originalPriceAria', { price: formatPrice(product.price_amount, siteCurrency) })">
             {{ formatPrice(product.price_amount, siteCurrency) }}
           </span>
-          <span class="flex items-baseline gap-1 whitespace-nowrap" :class="price.class" :aria-label="price.aria">
-            <b class="text-[19px] font-bold leading-tight tracking-tight" :class="lead && 'md:text-[28px]'">{{ formatPrice(price.amount, '') }}</b>
-            <span v-if="siteCurrency" class="text-[11px] font-semibold text-muted-foreground" :class="lead && 'md:text-[13px]'">{{ siteCurrency }}</span>
+          <span class="flex flex-wrap items-baseline gap-x-1 gap-y-0 leading-tight" :class="price.class" :aria-label="price.aria">
+            <b class="text-[16px] sm:text-[19px] font-bold leading-tight tracking-tight" :class="lead && 'md:text-[28px]'">{{ formatPrice(price.amount, '') }}</b>
+            <span v-if="siteCurrency" class="text-[10px] sm:text-[11px] font-semibold text-muted-foreground" :class="lead && 'md:text-[13px]'">{{ siteCurrency }}</span>
           </span>
         </div>
         <button
           v-if="lead"
           type="button"
-          class="h-8 shrink-0 whitespace-nowrap rounded-full bg-foreground px-3 text-[13px] font-semibold text-background transition-opacity hover:opacity-85 disabled:opacity-40 md:h-10 md:px-5 md:text-sm"
+          class="h-9 shrink-0 whitespace-nowrap rounded-full bg-foreground px-3.5 text-[13px] font-semibold text-background transition-opacity hover:opacity-85 disabled:opacity-40 md:h-10 md:px-5 md:text-sm"
           :disabled="soldOut"
           @click.stop="$emit('quickBuy', product)"
           @keydown.enter.stop
@@ -175,7 +175,7 @@
         <button
           v-else
           type="button"
-          class="pcard-cart grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-secondary text-foreground transition-colors hover:bg-foreground hover:text-background disabled:pointer-events-none"
+          class="pcard-cart grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-foreground transition-colors hover:bg-foreground hover:text-background disabled:pointer-events-none"
           :aria-label="t('products.quickBuyAria')"
           :disabled="soldOut"
           @click.stop="$emit('quickBuy', product)"

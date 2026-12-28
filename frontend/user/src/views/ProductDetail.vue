@@ -111,15 +111,16 @@
 
             <div v-if="activeSkus.length" class="mt-6">
               <h2 class="mb-2.5 text-[13px] font-semibold text-muted-foreground">{{ t('productDetail.skuTitle') }}</h2>
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
                 <button
-                  v-for="sku in activeSkus"
+                  v-for="(sku, skuIndex) in activeSkus"
                   :key="sku.id"
                   type="button"
                   class="flex min-h-[44px] flex-col items-start rounded-2xl border-2 px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   :class="[
                     normalizeSkuId(sku.id) === selectedSkuId ? 'border-foreground bg-card' : 'border-transparent bg-secondary',
                     isSkuPurchasable(sku) ? 'hover:border-foreground/40' : 'cursor-not-allowed opacity-50',
+                    activeSkus.length > 1 && activeSkus.length % 2 === 1 && skuIndex === activeSkus.length - 1 && 'min-[360px]:col-span-2',
                   ]"
                   :disabled="!isSkuPurchasable(sku)"
                   :aria-pressed="normalizeSkuId(sku.id) === selectedSkuId"

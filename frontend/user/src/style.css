@@ -213,6 +213,7 @@ html,
 body {
   background-color: var(--ui-bg-page);
   color: var(--ui-text-primary);
+  overflow-x: clip;
 }
 
 html[data-telegram-mini-app="true"],
@@ -411,7 +412,7 @@ html[data-telegram-mini-app="true"] body {
 
   /* 次级跳转（查看全部、博客…）：灰底胶囊，悬停反转成墨色 */
   .theme-pill-link {
-    @apply inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full bg-secondary pl-3.5 pr-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+    @apply inline-flex h-9 md:h-8 shrink-0 items-center gap-0.5 rounded-full bg-secondary pl-3.5 pr-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
   }
 
   .theme-slide-up {

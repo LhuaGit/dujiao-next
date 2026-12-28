@@ -27,7 +27,7 @@
       <!-- classic 模板 / 分销控制台（保持原有结构不变） -->
       <template v-else>
         <Navbar v-if="!isResellerConsole" />
-        <main class="flex-1" :class="isResellerConsole ? '' : 'pb-14 lg:pb-0'">
+        <main class="flex-1">
           <ErrorBoundary>
             <RouterView v-slot="{ Component }">
               <Transition name="page-fade" mode="out-in">
@@ -36,9 +36,9 @@
             </RouterView>
           </ErrorBoundary>
         </main>
-        <Footer v-if="!isResellerConsole" />
+        <Footer v-if="!isResellerConsole" :class="mainBottomPaddingClass" />
         <BackToTop v-if="!isResellerConsole" />
-        <MobileBottomNav v-if="!isResellerConsole" />
+        <MobileBottomNav v-if="!isResellerConsole && !isProductDetail" />
       </template>
     </template>
 
@@ -70,6 +70,14 @@ const AtelierLayout = defineAsyncComponent(() => import('./templates/atelier/lay
 const appStore = useAppStore()
 const route = useRoute()
 const isResellerConsole = computed(() => route.meta.resellerConsole === true)
+const isProductDetail = computed(() => route.name === 'product-detail')
+// Keep fixed bottom bars (MobileBottomNav / ProductMobileBar) and iOS home indicator from overlapping content
+const mainBottomPaddingClass = computed(() => {
+  if (isResellerConsole.value) return ''
+  return isProductDetail.value
+    ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0'
+    : 'pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0'
+})
 // getActiveTemplate 读取 appStore.config（响应式），config 加载后会重新计算
 const activeTemplate = computed(() => getActiveTemplate())
 
