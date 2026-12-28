@@ -55,7 +55,7 @@ func sendAlert(args []string, defaultCfg config.EmailConfig, db *gorm.DB, stdin 
 	}
 	alertSubject := strings.TrimSpace(*subject)
 	if alertSubject == "" {
-		alertSubject = "[Dujiao-Next Alert] 服务监控告警"
+		alertSubject = "[Alert] 服务监控告警"
 	}
 
 	emailCfg, err := resolveAlertEmailConfig(defaultCfg, db)
