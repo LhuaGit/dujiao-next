@@ -11,24 +11,27 @@ const options = {
   disabled: (_channel: { id: number }) => false,
 }
 
-test('preselects only the configured channel after options load, preserving order', () => {
+test('prefers configured default channel and falls back to highest-priority enabled channel', () => {
   assert.equal(resolveCheckoutChannel({ ...options, channels: [] }), null)
   assert.equal(resolveCheckoutChannel(options), 2)
   assert.deepEqual(options.channels.map(c => c.id), [1, 2])
-  assert.equal(resolveCheckoutChannel({ ...options, defaultId: undefined }), null)
-  assert.equal(resolveCheckoutChannel({ ...options, defaultId: 0, channels: [{ id: 1 }] }), null)
+  assert.equal(resolveCheckoutChannel({ ...options, defaultId: undefined }), 1)
+  assert.equal(resolveCheckoutChannel({ ...options, defaultId: 0, channels: [{ id: 5 }, { id: 1 }] }), 5)
 })
 
-test('does not substitute another channel for an unavailable or out-of-range default', () => {
-  assert.equal(resolveCheckoutChannel({ ...options, channels: [{ id: 1 }] }), null)
-  assert.equal(resolveCheckoutChannel({ ...options, disabled: c => c.id === 2 }), null)
+test('falls back to highest-priority enabled channel when default is unavailable or disabled', () => {
+  assert.equal(resolveCheckoutChannel({ ...options, channels: [{ id: 1 }] }), 1)
+  assert.equal(resolveCheckoutChannel({ ...options, disabled: c => c.id === 2 }), 1)
+  assert.equal(resolveCheckoutChannel({ ...options, defaultId: 0, disabled: c => c.id === 1 }), 2)
+  assert.equal(resolveCheckoutChannel({ ...options, disabled: () => true }), null)
   assert.equal(resolveCheckoutChannel({ ...options, current: 2, online: false }), null)
 })
 
-test('keeps manual choices through refreshes and requires reselection after invalidation', () => {
+test('keeps valid manual choices through refreshes and falls back when invalidated', () => {
   const manual = { ...options, current: 1, manual: true }
   assert.equal(resolveCheckoutChannel(manual), 1)
-  assert.equal(resolveCheckoutChannel({ ...manual, disabled: c => c.id === 1 }), null)
-  assert.equal(resolveCheckoutChannel({ ...manual, channels: [{ id: 2 }] }), null)
-  assert.equal(resolveCheckoutChannel({ ...manual, current: null }), null)
+  assert.equal(resolveCheckoutChannel({ ...manual, disabled: c => c.id === 1 }), 2)
+  assert.equal(resolveCheckoutChannel({ ...manual, channels: [{ id: 2 }] }), 2)
+  assert.equal(resolveCheckoutChannel({ ...manual, current: null }), 1)
+  assert.equal(resolveCheckoutChannel({ ...manual, disabled: () => true }), null)
 })

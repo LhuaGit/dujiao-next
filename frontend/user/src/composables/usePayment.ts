@@ -10,6 +10,7 @@ import { debounceAsync } from '../utils/debounce'
 import { copyText } from '../utils/clipboard'
 import { amountToCents, centsToAmount } from '../utils/money'
 import { buildSkuDisplayTextFromSnapshot } from '../utils/sku'
+import { resolveCheckoutChannel } from '../utils/checkoutChannel'
 import {
   getCachedPaymentRestorePolicy,
   getPaymentResetPolicy,
@@ -127,7 +128,7 @@ export function usePayment() {
   const hasGuestAuth = computed(() => Boolean(guestAuth.value.email && guestAuth.value.order_password))
   const showGuestAuthForm = computed(() => isGuest.value && (!hasGuestAuth.value || guestAuthError.value))
   const walletOnlyPayment = computed(() => !!appStore.config?.wallet_only_payment)
-  const showBalanceOption = computed(() => !isGuest.value)
+  const showBalanceOption = computed(() => false)
 
   const filterChannelsByOrder = (list: any[]) => {
     if (!Array.isArray(list)) return []
@@ -325,7 +326,7 @@ export function usePayment() {
   )
 
   watch(walletOnlyPayment, (v) => {
-    if (v) useBalance.value = true
+    if (v && showBalanceOption.value) useBalance.value = true
   }, { immediate: true })
 
   const expiresAtMs = computed(() => {
@@ -436,6 +437,7 @@ export function usePayment() {
   const expectedWalletPaidDisplay = computed(() => formatMoney(centsToAmount(expectedWalletPaidCents.value), order.value?.currency))
   const expectedOnlinePayDisplay = computed(() => formatMoney(centsToAmount(expectedOnlinePayCents.value), order.value?.currency))
   const requiresOnlineChannel = computed(() => {
+    if (!showBalanceOption.value) return true
     if (isGuest.value) return true
     if (!useBalance.value) return true
     return expectedOnlinePayCents.value > 0
@@ -567,7 +569,7 @@ export function usePayment() {
   const debouncedLoadOrderPaymentChannels = debounceAsync(loadOrderPaymentChannels, 250)
 
   const loadWallet = async () => {
-    if (isGuest.value) return
+    if (!showBalanceOption.value || isGuest.value) return
     walletLoading.value = true
     try {
       const response = await walletAPI.account()
@@ -1004,7 +1006,7 @@ export function usePayment() {
       } else {
         const payload: any = {
           order_no: orderNoResolved.value,
-          use_balance: useBalance.value,
+          use_balance: showBalanceOption.value ? useBalance.value : false,
         }
         if (requiresOnlineChannel.value && selectedChannelId.value) {
           payload.channel_id = selectedChannelId.value
@@ -1101,6 +1103,19 @@ export function usePayment() {
     }, 600)
   }
 
+  const syncSelectedChannel = (preferManual = true) => {
+    if (paymentResult.value) return
+    const online = requiresOnlineChannel.value && !walletOnlyPayment.value && expectedOnlinePayCents.value > 0
+    selectedChannelId.value = resolveCheckoutChannel({
+      channels: channels.value,
+      current: selectedChannelId.value,
+      manual: preferManual && selectedChannelId.value !== null,
+      defaultId: appStore.config?.default_payment_channel_id,
+      online,
+      disabled: isChannelDisabledForAmount,
+    })
+  }
+
   const resetPayment = (reason: PaymentResetReason = 'generic') => {
     const resetPolicy = getPaymentResetPolicy(reason)
     if (resetPolicy.stopActivePaymentWatch) {
@@ -1115,6 +1130,9 @@ export function usePayment() {
     latestLoaded.value = !resetPolicy.resumeLatestPayment
     if (resetPolicy.clearSelectedChannel) {
       selectedChannelId.value = null
+      if (reason === 'change_payment_method') {
+        syncSelectedChannel(false)
+      }
     }
   }
 
@@ -1285,15 +1303,17 @@ export function usePayment() {
   )
 
   watch(
-    () => [channels.value, expectedOnlinePayCents.value, requiresOnlineChannel.value],
+    () => [
+      channels.value,
+      expectedOnlinePayCents.value,
+      requiresOnlineChannel.value,
+      walletOnlyPayment.value,
+      appStore.config?.default_payment_channel_id,
+    ],
     () => {
-      if (!selectedChannelId.value) return
-      const selected = findChannelByID(selectedChannelId.value)
-      if (!selected || isChannelDisabledForAmount(selected)) {
-        selectedChannelId.value = null
-      }
+      syncSelectedChannel(true)
     },
-    { deep: true }
+    { deep: true, immediate: true }
   )
 
   watch(expiresAtMs, (value) => {
