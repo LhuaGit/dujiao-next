@@ -575,6 +575,8 @@
       "opening": "开通中...",
       "openSuccess": "推广返利已开通",
       "affiliateCode": "联盟ID",
+      "customCommissionRate": "专属返佣比例 {rate}%",
+      "customCommissionRateZero": "专属返佣比例 0%（不返佣）",
       "copyPromotionUrl": "复制推广链接",
       "copySuccess": "推广链接已复制",
       "disabledNotice": "你的推广资格已被停用：不会产生新的佣金，提现也已暂停。如有疑问请联系站点客服。",

@@ -627,6 +627,8 @@
       "opening": "開通中...",
       "openSuccess": "推廣返利已開通",
       "affiliateCode": "聯盟ID",
+      "customCommissionRate": "專屬返佣比例 {rate}%",
+      "customCommissionRateZero": "專屬返佣比例 0%（不返佣）",
       "copyPromotionUrl": "複製推廣連結",
       "copySuccess": "推廣連結已複製",
       "disabledNotice": "你的推廣資格已被停用：不會產生新的佣金，提現也已暫停。如有疑問請聯繫站點客服。",

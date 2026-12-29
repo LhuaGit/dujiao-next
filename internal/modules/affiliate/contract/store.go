@@ -9,6 +9,7 @@ import (
 
 	"github.com/dujiao-next/internal/modules/affiliate/domain"
 	settingsintegration "github.com/dujiao-next/internal/modules/settings/schema/integration"
+	"github.com/dujiao-next/internal/shared/money"
 	"github.com/shopspring/decimal"
 )
 
@@ -34,12 +35,13 @@ type SettingsReader interface {
 }
 
 type ProfileListFilter struct {
-	Page     int
-	PageSize int
-	UserID   uint
-	Status   string
-	Code     string
-	Keyword  string
+	Page          int
+	PageSize      int
+	UserID        uint
+	Status        string
+	Code          string
+	Keyword       string
+	HasCustomRate *bool
 }
 
 type CommissionListFilter struct {
@@ -78,6 +80,8 @@ type Store interface {
 	GetProfileByID(id uint) (*domain.Profile, error)
 	UpdateProfileStatus(id uint, status string, updatedAt time.Time) error
 	BatchUpdateProfileStatus(ids []uint, status string, updatedAt time.Time) (int64, error)
+	UpdateProfileCommissionRate(id uint, rate *money.Amount, updatedAt time.Time) error
+	BatchUpdateProfileCommissionRate(ids []uint, rate *money.Amount, updatedAt time.Time) (int64, error)
 	GetProfileByUserID(userID uint) (*domain.Profile, error)
 	GetProfileByCode(code string) (*domain.Profile, error)
 	CreateProfile(profile *domain.Profile) error

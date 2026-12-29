@@ -22,6 +22,9 @@ func RegisterAdminRoutes(admin gin.IRoutes, handler *AdminHandler) {
 	admin.GET("/affiliates/users", handler.ListAffiliateUsers)
 	admin.PATCH("/affiliates/users/:id/status", handler.UpdateAffiliateUserStatus)
 	admin.PATCH("/affiliates/users/batch-status", handler.BatchUpdateAffiliateUserStatus)
+	admin.PATCH("/affiliates/users/:id/commission-rate", handler.UpdateAffiliateUserCommissionRate)
+	admin.PATCH("/affiliates/users/batch-commission-rate", handler.BatchUpdateAffiliateUserCommissionRate)
+	admin.POST("/affiliates/users/commission-rate", handler.UpsertAffiliateUserCommissionRate)
 }
 
 // RegisterAdminFinanceRoutes 注册后台推广财务审核路由（需支付合规）。

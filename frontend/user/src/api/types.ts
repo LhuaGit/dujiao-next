@@ -172,6 +172,8 @@ export interface AffiliateDashboardData {
     affiliate_code: string
     // 推广账号状态：disabled 时推广不再产生佣金（旧后端无此字段，视为 active）
     status?: string
+    // 用户独立返佣比例（%）：为空表示跟随默认规则
+    commission_rate_percent?: string | number | null
     promotion_path: string
     click_count: number
     valid_order_count: number

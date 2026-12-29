@@ -26,16 +26,17 @@ type WithdrawApplyInput struct {
 
 // Dashboard 推广用户中心数据。
 type Dashboard struct {
-	Opened              bool         `json:"opened"`
-	AffiliateCode       string       `json:"affiliate_code"`
-	Status              string       `json:"status"` // 推广账号状态（active/disabled），停用后推广不再产生佣金
-	PromotionPath       string       `json:"promotion_path"`
-	ClickCount          int64        `json:"click_count"`
-	ValidOrderCount     int64        `json:"valid_order_count"`
-	ConversionRate      float64      `json:"conversion_rate"`
-	PendingCommission   money.Amount `json:"pending_commission"`
-	AvailableCommission money.Amount `json:"available_commission"`
-	WithdrawnCommission money.Amount `json:"withdrawn_commission"`
+	Opened                bool          `json:"opened"`
+	AffiliateCode         string        `json:"affiliate_code"`
+	Status                string        `json:"status"`                            // 推广账号状态（active/disabled），停用后推广不再产生佣金
+	CommissionRatePercent *money.Amount `json:"commission_rate_percent,omitempty"` // 用户独立返佣比例（%）：为空表示跟随默认规则
+	PromotionPath         string        `json:"promotion_path"`
+	ClickCount            int64         `json:"click_count"`
+	ValidOrderCount       int64         `json:"valid_order_count"`
+	ConversionRate        float64       `json:"conversion_rate"`
+	PendingCommission     money.Amount  `json:"pending_commission"`
+	AvailableCommission   money.Amount  `json:"available_commission"`
+	WithdrawnCommission   money.Amount  `json:"withdrawn_commission"`
 }
 
 // SKURate 是单个规格对推广员生效的返利比例。
@@ -44,7 +45,7 @@ type SKURate struct {
 	RatePercent money.Amount `json:"rate_percent"`
 }
 
-// ProductRates 是推广员查看某个商品时生效的返利比例（已按 SKU → 商品 → 全站解析）。
+// ProductRates 是推广员查看某个商品时生效的返利比例（已按 用户独立比例 → SKU → 商品 → 全站 解析）。
 // 0 表示该商品/规格不参与返利。
 type ProductRates struct {
 	RatePercent money.Amount `json:"rate_percent"`
@@ -69,12 +70,13 @@ type AdminUserItem struct {
 
 // AdminProfileListFilter 后台推广用户列表过滤。
 type AdminProfileListFilter struct {
-	Page     int
-	PageSize int
-	UserID   uint
-	Status   string
-	Code     string
-	Keyword  string
+	Page          int
+	PageSize      int
+	UserID        uint
+	Status        string
+	Code          string
+	Keyword       string
+	HasCustomRate *bool
 }
 
 // AdminCommissionListFilter 后台佣金列表过滤。

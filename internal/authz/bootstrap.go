@@ -84,6 +84,9 @@ func BuiltinRoleSeeds() []RoleSeed {
 				{Object: "/admin/affiliates/users", Action: "GET"},
 				{Object: "/admin/affiliates/users/:id/status", Action: "PATCH"},
 				{Object: "/admin/affiliates/users/batch-status", Action: "PATCH"},
+				{Object: "/admin/affiliates/users/:id/commission-rate", Action: "PATCH"},
+				{Object: "/admin/affiliates/users/batch-commission-rate", Action: "PATCH"},
+				{Object: "/admin/affiliates/users/commission-rate", Action: "POST"},
 				// 会员等级管理
 				{Object: "/admin/member-levels", Action: "*"},
 				{Object: "/admin/member-levels/:id", Action: "*"},
@@ -256,6 +259,11 @@ func BuiltinRoleSeeds() []RoleSeed {
 				{Object: "/admin/settings/order-email-template", Action: "*"},
 				{Object: "/admin/settings/order-email-template/reset", Action: "POST"},
 				{Object: "/admin/settings/affiliate", Action: "*"},
+				{Object: "/admin/affiliates/users", Action: "GET"},
+				{Object: "/admin/affiliates/users/:id/commission-rate", Action: "PATCH"},
+				{Object: "/admin/affiliates/users/batch-commission-rate", Action: "PATCH"},
+				{Object: "/admin/affiliates/users/commission-rate", Action: "POST"},
+				{Object: "/admin/users", Action: "GET"}, // 返利设置页配置用户独立返佣比例需搜索用户
 				{Object: "/admin/settings/telegram-bot", Action: "*"},
 				{Object: "/admin/settings/telegram-bot/runtime-status", Action: "GET"},
 				// 权限管理（仅 system_admin 可操作）

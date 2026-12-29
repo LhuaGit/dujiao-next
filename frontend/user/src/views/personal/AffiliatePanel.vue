@@ -30,6 +30,7 @@
             <div class="text-xs text-muted-foreground">{{ t('personalCenter.affiliate.affiliateCode') }}</div>
             <div class="mt-2 flex flex-wrap items-center gap-2">
               <span class="rounded-lg border border-border bg-muted/30 px-2 py-1 font-mono text-sm text-foreground">{{ dashboard?.affiliate_code || '-' }}</span>
+              <Badge v-if="customCommissionRateText" variant="accent" size="sm">{{ customCommissionRateText }}</Badge>
               <Button type="button" variant="outline" size="sm" @click="copyPromotionUrl">
                 {{ t('personalCenter.affiliate.copyPromotionUrl') }}
               </Button>
@@ -289,6 +290,15 @@ const conversionRateText = computed(() => {
   const value = Number(dashboard.value?.conversion_rate || 0)
   if (!Number.isFinite(value)) return '0.00%'
   return `${value.toFixed(2)}%`
+})
+
+const customCommissionRateText = computed(() => {
+  const raw = dashboard.value?.commission_rate_percent
+  if (raw === null || raw === undefined || raw === '') return ''
+  const value = Number(raw)
+  if (!Number.isFinite(value)) return ''
+  if (value <= 0) return t('personalCenter.affiliate.customCommissionRateZero')
+  return t('personalCenter.affiliate.customCommissionRate', { rate: Number(value.toFixed(2)) })
 })
 
 const formatDate = (raw?: string) => {

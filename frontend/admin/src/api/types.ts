@@ -798,6 +798,7 @@ export interface AdminAffiliateUser {
   user_id: number
   code: string
   status: string
+  commission_rate_percent?: string | number | null
   total_earnings: number
   pending_earnings: number
   confirmed_earnings: number

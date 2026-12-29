@@ -627,6 +627,8 @@
       "opening": "Opening...",
       "openSuccess": "Affiliate is now enabled",
       "affiliateCode": "Affiliate ID",
+      "customCommissionRate": "Custom Rate {rate}%",
+      "customCommissionRateZero": "Custom Rate 0% (No commission)",
       "copyPromotionUrl": "Copy URL",
       "copySuccess": "Promotion URL copied",
       "disabledNotice": "Your affiliate access has been disabled: no new commissions will be earned and withdrawals are paused. Please contact support if you have questions.",
