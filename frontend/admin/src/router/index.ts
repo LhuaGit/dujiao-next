@@ -328,6 +328,18 @@ const routes = [
         meta: { permission: 'GET:/admin/api-credentials' },
       },
       {
+        path: 'sms-providers',
+        name: 'sms-providers',
+        component: () => import('@/views/admin/SmsProviders.vue'),
+        meta: { permission: 'GET:/admin/sms/providers' },
+      },
+      {
+        path: 'sms-sessions',
+        name: 'sms-sessions',
+        component: () => import('@/views/admin/SmsSessions.vue'),
+        meta: { permission: 'GET:/admin/sms/sessions' },
+      },
+      {
         path: 'telegram-bot',
         name: 'telegram-bot',
         component: () => import('@/views/admin/TelegramBot.vue'),

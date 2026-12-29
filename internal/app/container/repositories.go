@@ -32,6 +32,7 @@ import (
 	resellergormstore "github.com/dujiao-next/internal/modules/reseller/infrastructure/gormstore"
 	settingsstore "github.com/dujiao-next/internal/modules/settings/infrastructure/gormstore"
 	siteconnectiongormstore "github.com/dujiao-next/internal/modules/siteconnection/infrastructure/gormstore"
+	smsreceivegormstore "github.com/dujiao-next/internal/modules/smsreceive/infrastructure/gormstore"
 	broadcaststore "github.com/dujiao-next/internal/modules/telegram/broadcast/infrastructure/gormstore"
 	walletgormstore "github.com/dujiao-next/internal/modules/wallet/infrastructure/gormstore"
 	"github.com/dujiao-next/internal/platform/database/gormdb"
@@ -85,5 +86,8 @@ func (c *Container) initRepositories() error {
 	c.MemberLevelPriceRepo = memberlevelgormstore.NewPriceStore(db)
 	c.UserProductPriceRepo = memberlevelgormstore.NewUserPriceStore(db)
 	c.MemberLevelUserRepo = memberlevelgormstore.NewUserStore(db)
+	c.SMSProviderRepo = smsreceivegormstore.NewProviderStore(db)
+	c.SMSBindingRepo = smsreceivegormstore.NewBindingStore(db)
+	c.SMSSessionRepo = smsreceivegormstore.NewSessionStore(db)
 	return nil
 }

@@ -1,0 +1,32 @@
+package contract
+
+import "errors"
+
+var (
+	ErrProviderNotFound        = errors.New("sms provider not found")
+	ErrProviderInvalid         = errors.New("sms provider invalid")
+	ErrProviderDisabled        = errors.New("sms provider disabled")
+	ErrProviderInUse           = errors.New("sms provider is in use by product bindings")
+	ErrProtocolUnsupported     = errors.New("sms protocol unsupported")
+	ErrProtocolNotImplemented  = errors.New("sms protocol not implemented")
+	ErrBindingNotFound         = errors.New("sms product binding not found")
+	ErrBindingInvalid          = errors.New("sms product binding invalid")
+	ErrSKUBindingNotFound      = errors.New("sms sku country binding not found")
+	ErrProductNotFound         = errors.New("product not found")
+	ErrProductNotSMS           = errors.New("product fulfillment type is not sms")
+	ErrSessionNotFound         = errors.New("sms session not found")
+	ErrSessionNotActive        = errors.New("sms session is not active")
+	ErrSessionSwitching        = errors.New("sms session is currently switching")
+	ErrCooldownNotElapsed      = errors.New("sms switch cooldown not elapsed")
+	ErrSwitchLimitExceeded     = errors.New("sms switch limit exceeded")
+	ErrCodeAlreadyReceived     = errors.New("sms code already received")
+	ErrEarlyCancelDenied       = errors.New("upstream denied early cancel")
+	ErrCancelRefused           = errors.New("upstream refused cancel")
+	ErrNoNumbersAvailable      = errors.New("no sms numbers available")
+	ErrUpstreamBalanceLow      = errors.New("upstream sms provider balance insufficient")
+	ErrUpstreamCredentials     = errors.New("upstream sms provider credentials invalid")
+	ErrUpstreamUnavailable     = errors.New("upstream sms provider request failed")
+	ErrOrderNotFound           = errors.New("order not found")
+	ErrOrderNotPaid            = errors.New("order is not paid")
+	ErrSMSQuantityLimitInvalid = errors.New("sms product quantity must be 1")
+)

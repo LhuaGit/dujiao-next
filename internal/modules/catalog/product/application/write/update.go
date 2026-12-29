@@ -152,7 +152,7 @@ func (s *WriteService) Update(id string, input CreateProductInput) (*productdoma
 	product.ManualStockTotal = manualStockTotal
 	// 单规格且未提交库存时不改 SKU 库存，避免旧表单值覆盖下单预占后的实时库存
 	var singleSKUStock *int
-	if input.ManualStockTotal != nil || fulfillmentType != constants.FulfillmentTypeManual {
+	if input.ManualStockTotal != nil || (fulfillmentType != constants.FulfillmentTypeManual && fulfillmentType != constants.FulfillmentTypeSMS) {
 		singleSKUStock = &manualStockTotal
 	}
 

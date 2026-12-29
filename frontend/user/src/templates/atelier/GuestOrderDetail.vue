@@ -71,6 +71,13 @@
           </div>
         </section>
 
+        <SmsReceivePanel
+          :order="order"
+          mode="guest"
+          :guest-auth="auth"
+          @updated="debouncedLoadOrder()"
+        />
+
         <AtelierOrderBody
           :order="order"
           :status-label="statusLabel"
@@ -113,13 +120,14 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import SmsReceivePanel from '../../components/order/SmsReceivePanel.vue'
 import AtelierOrderBody from './components/AtelierOrderBody.vue'
 import { useGuestOrderDetail } from '../../composables/useGuestOrderDetail'
 
 const { t } = useI18n()
 
 const {
-  order, authError, auth, viewState, handleAuthSubmit, clearAuth,
+  order, debouncedLoadOrder, authError, auth, viewState, handleAuthSubmit, clearAuth,
   fulfillmentDownloading, handleDownloadFulfillment,
   statusLabel, statusVariant, fulfillmentTypeLabelText, fulfillmentStatusLabelText,
   formatDate, getLocalizedText, formatMoney, formatDiscountMoney, hasDiscountAmount,

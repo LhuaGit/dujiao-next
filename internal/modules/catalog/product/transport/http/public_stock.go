@@ -38,7 +38,7 @@ func (h *PublicHandler) decorateProductStock(product *productdomain.Product, ite
 		return
 	}
 
-	if fulfillmentType == constants.FulfillmentTypeManual {
+	if fulfillmentType == constants.FulfillmentTypeManual || fulfillmentType == constants.FulfillmentTypeSMS {
 		hasActiveSKU := false
 		hasUnlimitedSKU := false
 		skuRemaining := 0

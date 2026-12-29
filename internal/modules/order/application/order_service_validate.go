@@ -18,6 +18,7 @@ import (
 	memberlevelapp "github.com/dujiao-next/internal/modules/memberlevel/application"
 	promotionapp "github.com/dujiao-next/internal/modules/promotion/application"
 	promotiondomain "github.com/dujiao-next/internal/modules/promotion/domain"
+	smsreceivecontract "github.com/dujiao-next/internal/modules/smsreceive/contract"
 	"github.com/dujiao-next/internal/shared/jsonmap"
 	"github.com/dujiao-next/internal/shared/jsonslice"
 	"github.com/dujiao-next/internal/shared/money"
@@ -225,13 +226,26 @@ func (s *OrderService) buildOrderResult(input orderCreateParams) (*orderBuildRes
 		if fulfillmentType == "" {
 			fulfillmentType = constants.FulfillmentTypeManual
 		}
-		if fulfillmentType != constants.FulfillmentTypeManual && fulfillmentType != constants.FulfillmentTypeAuto && fulfillmentType != constants.FulfillmentTypeUpstream {
+		if fulfillmentType != constants.FulfillmentTypeManual && fulfillmentType != constants.FulfillmentTypeAuto && fulfillmentType != constants.FulfillmentTypeUpstream && fulfillmentType != constants.FulfillmentTypeSMS {
 			return nil, ErrFulfillmentInvalid
 		}
 		if fulfillmentType == constants.FulfillmentTypeManual &&
 			productdomain.ShouldEnforceManualSKUStock(product, sku) &&
 			productdomain.ManualSKUAvailable(sku) < item.Quantity {
 			return nil, ErrManualStockInsufficient
+		}
+		if fulfillmentType == constants.FulfillmentTypeSMS {
+			if item.Quantity != 1 {
+				return nil, smsreceivecontract.ErrSMSQuantityLimitInvalid
+			}
+			if sku.ManualStockTotal != constants.ManualStockUnlimited && productdomain.ManualSKUAvailable(sku) < item.Quantity {
+				return nil, ErrManualStockInsufficient
+			}
+			if s.smsOrderValidator != nil {
+				if err := s.smsOrderValidator.ValidateSMSOrderItem(product.ID, sku.ID, item.Quantity); err != nil {
+					return nil, err
+				}
+			}
 		}
 		if fulfillmentType == constants.FulfillmentTypeUpstream && s.productMappingService != nil {
 			if err := s.productMappingService.EnsureUpstreamStockForOrder(sku.ID, item.Quantity); err != nil {

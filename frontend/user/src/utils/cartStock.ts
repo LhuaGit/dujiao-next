@@ -74,7 +74,7 @@ const shouldEnforceSkuStock = (product: any, sku: any) => {
   const type = String(product?.fulfillment_type || '').trim()
   if (type === 'auto') return true
   if (type === 'upstream') return true
-  if (type !== 'manual') return false
+  if (type !== 'manual' && type !== 'sms') return false
   const total = normalizeManualStockTotal(sku?.manual_stock_total)
   if (total === -1) return false
   return true

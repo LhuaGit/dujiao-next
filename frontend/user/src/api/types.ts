@@ -512,3 +512,31 @@ export interface CaptchaPayload {
     captcha_code?: string
     turnstile_token?: string
 }
+
+export interface SMSSessionView {
+    id: number
+    order_no: string
+    service_code: string
+    country_code: string
+    country_name: string
+    country_name_zh: string
+    status: string
+    phone_number: string
+    code: string
+    raw_text: string
+    switch_count: number
+    max_switches: number
+    remaining_switches: number
+    cooldown_seconds: number
+    switch_available_at?: string | null
+    cooldown_remaining_seconds: number
+    can_switch: boolean
+    can_cancel: boolean
+    needs_manual_refund: boolean
+    last_error?: string
+    acquired_at?: string | null
+    expires_at?: string | null
+    remaining_expire_seconds: number
+    completed_at?: string | null
+}
+

@@ -36,6 +36,8 @@ func BuildOrderItemSummaries(items []orderdomain.OrderItem, locale string) (stri
 		case constants.FulfillmentTypeUpstream:
 			counts.Upstream++
 			fulfillmentLines = append(fulfillmentLines, line)
+		case constants.FulfillmentTypeSMS:
+			counts.Auto++
 		default:
 			counts.Manual++
 			fulfillmentLines = append(fulfillmentLines, line)
@@ -97,6 +99,8 @@ func notificationFulfillmentLabel(locale, fulfillmentType string) string {
 		return localizedNotificationText(locale, "自动交付", "自動交付", "Auto")
 	case constants.FulfillmentTypeUpstream:
 		return localizedNotificationText(locale, "上游交付", "上游交付", "Upstream")
+	case constants.FulfillmentTypeSMS:
+		return localizedNotificationText(locale, "自动接码", "自動接碼", "Auto SMS")
 	default:
 		return localizedNotificationText(locale, "人工交付", "人工交付", "Manual")
 	}
@@ -108,6 +112,8 @@ func NormalizeFulfillmentType(fulfillmentType string) string {
 		return constants.FulfillmentTypeAuto
 	case constants.FulfillmentTypeUpstream:
 		return constants.FulfillmentTypeUpstream
+	case constants.FulfillmentTypeSMS:
+		return constants.FulfillmentTypeSMS
 	default:
 		return constants.FulfillmentTypeManual
 	}

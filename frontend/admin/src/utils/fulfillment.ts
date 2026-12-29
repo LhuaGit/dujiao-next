@@ -8,6 +8,7 @@ export const fulfillmentTypeLabel = (t: TranslateFn, type?: string, scope: Fulfi
   const map: Record<string, string> = {
     manual: t(`${baseKey}.manual`),
     auto: t(`${baseKey}.auto`),
+    sms: t(`${baseKey}.sms`),
   }
   return map[type] || type
 }

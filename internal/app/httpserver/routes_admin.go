@@ -37,6 +37,7 @@ import (
 	resellertransport "github.com/dujiao-next/internal/modules/reseller/transport/http/admin"
 	settingstransport "github.com/dujiao-next/internal/modules/settings/transport/http"
 	siteconnectiontransport "github.com/dujiao-next/internal/modules/siteconnection/transport/http"
+	smsreceivetransport "github.com/dujiao-next/internal/modules/smsreceive/transport/http"
 	broadcasthttp "github.com/dujiao-next/internal/modules/telegram/broadcast/transport/http"
 	uploadtransport "github.com/dujiao-next/internal/modules/upload/transport/http"
 	wallettransport "github.com/dujiao-next/internal/modules/wallet/transport/http"
@@ -192,6 +193,13 @@ func registerAdminRoutes(
 	siteconnectiontransport.RegisterAdminRoutes(authorized, siteconnectiontransport.NewAdminHandler(
 		c.SiteConnectionService,
 		c.ProductMappingService,
+	))
+
+	// 自动接码渠道、商品国家绑定与接码会话管理
+	smsreceivetransport.RegisterAdminRoutes(authorized, smsreceivetransport.NewAdminHandler(
+		c.SMSProviderService,
+		c.SMSBindingService,
+		c.SMSSessionService,
 	))
 
 	// 商品映射管理

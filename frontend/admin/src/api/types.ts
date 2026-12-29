@@ -1263,3 +1263,119 @@ export interface AdminResellerOperationsFinance {
     frozen_balance_accounts: number
   }>
 }
+
+export interface AdminSMSPreset {
+  Key: string
+  Label: string
+  Protocol: string
+  DefaultEndpoint: string
+  Implemented: boolean
+}
+
+export interface AdminSMSProvider {
+  id: number
+  name: string
+  preset: string
+  protocol: string
+  base_url: string
+  status: string
+  exchange_rate: string | number
+  price_markup_percent: string | number
+  price_rounding_mode: string
+  last_balance: string
+  last_checked_at?: string | null
+  last_check_ok: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AdminSMSCountryOffer {
+  country_code: string
+  country_name: string
+  name_zh: string
+  prefix?: string
+  min_price: string
+  total_count: number
+  local_price: string
+  local_cost: string
+  provider_ids?: string
+}
+
+export interface AdminSMSSKUBinding {
+  id: number
+  product_binding_id: number
+  product_id: number
+  local_sku_id: number
+  country_code: string
+  country_name: string
+  country_name_zh: string
+  upstream_price: string
+  upstream_stock: number
+  provider_ids: string
+  is_active: boolean
+  last_synced_at?: string | null
+}
+
+export interface AdminSMSProductBinding {
+  id: number
+  product_id: number
+  provider_id: number
+  service_code: string
+  cooldown_seconds: number
+  timeout_seconds: number
+  max_switches: number
+  min_price: string
+  max_price: string
+  provider?: AdminSMSProvider
+  sku_bindings?: AdminSMSSKUBinding[]
+}
+
+export interface AdminSMSSessionAttempt {
+  id: number
+  session_id: number
+  sequence: number
+  remote_handle: string
+  phone_number: string
+  country_code: string
+  upstream_price: string
+  status: string
+  code: string
+  raw_text: string
+  error_message?: string
+  acquired_at: string
+  closed_at?: string | null
+}
+
+export interface AdminSMSSession {
+  id: number
+  order_id: number
+  order_no: string
+  product_id: number
+  sku_id: number
+  provider_id: number
+  service_code: string
+  country_code: string
+  country_name: string
+  country_name_zh: string
+  status: string
+  current_handle?: string
+  current_phone: string
+  code: string
+  raw_text: string
+  upstream_cost: string
+  switch_count: number
+  max_switches: number
+  cooldown_seconds: number
+  timeout_seconds: number
+  needs_manual_refund: boolean
+  last_error?: string
+  acquired_at?: string | null
+  last_polled_at?: string | null
+  expires_at?: string | null
+  completed_at?: string | null
+  created_at: string
+  updated_at: string
+  provider?: AdminSMSProvider
+  attempts?: AdminSMSSessionAttempt[]
+}
+

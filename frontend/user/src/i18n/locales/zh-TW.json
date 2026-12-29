@@ -197,7 +197,8 @@
     },
     "fulfillmentType": {
       "manual": "人工交付",
-      "auto": "自動交付"
+      "auto": "自動交付",
+      "sms": "自動接碼"
     },
     "filter": "篩選",
     "closeFilter": "關閉篩選",
@@ -1743,7 +1744,8 @@
     "instructionsTitle": "使用說明",
     "fulfillmentTypes": {
       "manual": "人工交付",
-      "auto": "自動交付"
+      "auto": "自動交付",
+      "sms": "自動接碼"
     },
     "fulfillmentStatuses": {
       "pending": "待交付",
@@ -1791,5 +1793,60 @@
     "authInvalid": "資訊不匹配，請重新輸入",
     "authSubmit": "保存並查詢",
     "authClear": "清除已保存資訊"
+  },
+  "smsReceive": {
+    "title": "自動接碼控制台",
+    "subtitle": "即時取得手機號與簡訊驗證碼，支援冷卻後安全換號",
+    "loading": "正在載入接碼會話...",
+    "preparing": "系統正在為您分配手機號，請稍候自動重新整理...",
+    "expiresIn": "剩餘有效時間",
+    "phoneLabel": "目前接碼手機號",
+    "acquiringPhone": "正在取得手機號...",
+    "codeLabel": "已收到驗證碼",
+    "autoPollingHint": "系統每 4 秒自動查詢最新驗證碼，請將手機號填入目標平台發送簡訊",
+    "conservativePolicyHint": "為避免誤操作，取號後需等待 {cooldown} 秒冷卻才可換號或取消（最多可換號 {max} 次）。",
+    "manualRefundNotice": "此接碼會話已結束且系統不會自動退款，如需售後退款請攜帶訂單號聯繫客服人工處理。",
+    "status": {
+      "pending": "正在取號",
+      "waiting_code": "等待驗證碼",
+      "switching": "換號中",
+      "completed": "已完成",
+      "expired": "已逾時失效",
+      "canceled": "已取消失效",
+      "failed": "取號失敗"
+    },
+    "actions": {
+      "refresh": "重新整理",
+      "copyPhone": "複製號碼",
+      "copyCode": "複製驗證碼",
+      "copied": "已複製",
+      "pollNow": "立即查碼",
+      "polling": "查詢中...",
+      "switchNumber": "更換號碼 (剩餘 {remaining} 次)",
+      "switchCooldown": "冷卻中 ({seconds}s 後可換號)",
+      "switching": "換號中...",
+      "noSwitchesLeft": "換號次數已用完",
+      "switchTitle": "確認更換手機號",
+      "switchConfirm": "確認取消目前號碼並更換一個新號碼嗎？（目前剩餘 {remaining} 次換號機會；若舊號碼已有驗證碼將直接顯示而不換號）",
+      "cancelSession": "取消本次接碼",
+      "cancelCooldown": "冷卻中 ({seconds}s)",
+      "canceling": "取消中...",
+      "cancelTitle": "確認取消本次接碼",
+      "cancelConfirm": "取消後將嘗試釋放上游號碼並將本會話標記為失效。系統不會自動退回餘額，如需退款請聯繫客服人工處理。"
+    },
+    "messages": {
+      "codeReceived": "已收到驗證碼：{code}",
+      "stillWaiting": "暫未收到新簡訊，系統會繼續自動查詢",
+      "switchSuccess": "換號成功，新號碼：{phone}",
+      "cancelSuccess": "已取消本次接碼會話，如需退款請聯繫客服人工處理",
+      "copied": "已複製到剪貼簿"
+    },
+    "errors": {
+      "loadFailed": "載入接碼會話失敗，請稍後重試",
+      "pollFailed": "查詢驗證碼失敗，請稍後重試",
+      "switchFailed": "換號失敗，請稍後重試",
+      "cancelFailed": "取消失敗，請稍後重試",
+      "copyFailed": "複製失敗，請手動複製"
+    }
   }
 }

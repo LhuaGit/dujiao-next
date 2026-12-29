@@ -19,6 +19,7 @@ import ListPagination from '@/components/ListPagination.vue'
 import type { ListFetchOptions } from '@/composables/useListRefresh'
 import { confirmAction } from '@/utils/confirm'
 import ProductEditModal from './components/ProductEditModal.vue'
+import SmsProductBindingModal from './components/SmsProductBindingModal.vue'
 import { buildAdminCategoryPath, createAdminCategoryMap, createAdminCategoryChildCountMap, flattenAdminCategories, isAdminProductCategorySelectable } from '@/utils/category'
 import { formatWholesaleTierScopeLabel, wholesaleTierScopeValue } from '@/utils/wholesalePricing'
 
@@ -34,6 +35,8 @@ const router = useRouter()
 
 const showModal = ref(false)
 const editingProductId = ref<number | null>(null)
+const showSMSBindingModal = ref(false)
+const smsBindingProduct = ref<AdminProduct | null>(null)
 const editingSortId = ref<number | null>(null)
 const editingSortValue = ref('')
 const editingCategoryId = ref<number | null>(null)
@@ -211,9 +214,19 @@ const purchaseTypeBadgeClass = (product: AdminProduct) => {
 }
 
 const fulfillmentTypeBadgeClass = (product: AdminProduct) => {
-  return product?.fulfillment_type === 'auto'
-    ? 'border-violet-200 bg-violet-50 text-violet-700'
-    : 'border-amber-200 bg-amber-50 text-amber-700'
+  if (product?.fulfillment_type === 'auto') {
+    return 'border-violet-200 bg-violet-50 text-violet-700'
+  }
+  if (product?.fulfillment_type === 'sms') {
+    return 'border-cyan-200 bg-cyan-50 text-cyan-700'
+  }
+  return 'border-amber-200 bg-amber-50 text-amber-700'
+}
+
+const fulfillmentTypeBadgeText = (product: AdminProduct) => {
+  if (product?.fulfillment_type === 'auto') return t('admin.products.fulfillmentType.auto')
+  if (product?.fulfillment_type === 'sms') return t('admin.products.fulfillmentType.sms')
+  return t('admin.products.fulfillmentType.manual')
 }
 
 // 返利比例：null/缺省 = 继承全站，0 = 不参与，其余为商品级自定义比例。
@@ -400,6 +413,11 @@ const openEditById = (rawId: unknown) => {
   if (!Number.isFinite(id) || id <= 0) return
   editingProductId.value = id
   showModal.value = true
+}
+
+const openSMSBindingModal = (product: AdminProduct) => {
+  smsBindingProduct.value = product
+  showSMSBindingModal.value = true
 }
 
 const handleModalSuccess = () => {
@@ -694,7 +712,7 @@ watch(
                       {{ product.purchase_type === 'guest' ? t('admin.products.purchaseType.guest') : t('admin.products.purchaseType.member') }}
                     </span>
                     <span class="rounded-full border px-2 py-0.5 text-[11px]" :class="fulfillmentTypeBadgeClass(product)">
-                      {{ product.fulfillment_type === 'auto' ? t('admin.products.fulfillmentType.auto') : t('admin.products.fulfillmentType.manual') }}
+                      {{ fulfillmentTypeBadgeText(product) }}
                     </span>
                     <span
                       v-if="product.is_mapped"
@@ -709,7 +727,7 @@ watch(
                       {{ affiliateBadgeText(product) }}
                     </span>
                     <span
-                      v-if="product.fulfillment_type === 'manual'"
+                      v-if="product.fulfillment_type === 'manual' || product.fulfillment_type === 'sms'"
                       class="rounded-full border px-2 py-0.5 text-[11px]"
                       :class="manualStockBadgeClass(product)"
                     >
@@ -804,6 +822,14 @@ watch(
             </TableCell>
             <TableCell class="px-6 py-4 text-right">
               <div class="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  v-if="product.fulfillment_type === 'sms'"
+                  size="sm"
+                  variant="outline"
+                  @click="openSMSBindingModal(product)"
+                >
+                  {{ t('admin.products.actions.smsCountries') }}
+                </Button>
                 <Button size="sm" variant="outline" @click="openEditById(product.id)">{{ t('admin.products.actions.edit') }}</Button>
                 <Button size="sm" variant="destructive" @click="handleDelete(product)">{{ t('admin.products.actions.delete') }}</Button>
               </div>
@@ -829,6 +855,13 @@ watch(
       :categories="orderedCategories"
       :site-currency="siteCurrency"
       :supported-locales="['zh-CN', 'zh-TW', 'en-US']"
+      @success="handleModalSuccess"
+    />
+
+    <SmsProductBindingModal
+      v-model="showSMSBindingModal"
+      :product="smsBindingProduct"
+      :site-currency="siteCurrency"
       @success="handleModalSuccess"
     />
   </div>

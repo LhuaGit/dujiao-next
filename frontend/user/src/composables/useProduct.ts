@@ -52,7 +52,9 @@ export function useProductLabels() {
   }
 
   const getFulfillmentTypeLabel = (fulfillmentType: string) => {
-    return fulfillmentType === 'auto' ? t('products.fulfillmentType.auto') : t('products.fulfillmentType.manual')
+    if (fulfillmentType === 'auto') return t('products.fulfillmentType.auto')
+    if (fulfillmentType === 'sms') return t('products.fulfillmentType.sms')
+    return t('products.fulfillmentType.manual')
   }
 
   const getStockBadgeVariant = (status: string): 'info' | 'warning' | 'destructive' | 'success' => {
@@ -77,7 +79,8 @@ export function useProductLabels() {
       if (quantityHidden) {
         return t('products.stockStatus.lowStock')
       }
-      const count = Number(product?.fulfillment_type === 'manual' ? product?.manual_stock_available : product?.auto_stock_available)
+      const usesManualStock = product?.fulfillment_type === 'manual' || product?.fulfillment_type === 'sms'
+      const count = Number(usesManualStock ? product?.manual_stock_available : product?.auto_stock_available)
       if (Number.isFinite(count) && count > 0) {
         return t('products.stockStatus.lowStockCount', { count })
       }
