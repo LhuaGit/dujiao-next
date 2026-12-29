@@ -752,6 +752,10 @@ func TestUpdateSiteSettingValidatesContactLinks(t *testing.T) {
 	}{
 		{map[string]interface{}{"whatsapp": "https://example.com/logo.png"}, "contact_whatsapp"},
 		{map[string]interface{}{"telegram": "javascript:alert(1)"}, "contact_telegram"},
+		{map[string]interface{}{"qq": "javascript:alert(1)"}, "contact_qq"},
+		{map[string]interface{}{"qq": "01234"}, "contact_qq"},
+		{map[string]interface{}{"email": "not-an-email"}, "contact_email"},
+		{map[string]interface{}{"support_url": "http://example.com/support"}, "contact_support_url"},
 	}
 	for _, tc := range cases {
 		_, err := svc.Update(constants.SettingKeySiteConfig, map[string]interface{}{"contact": tc.contact})
@@ -765,7 +769,13 @@ func TestUpdateSiteSettingValidatesContactLinks(t *testing.T) {
 	}
 
 	if _, err := svc.Update(constants.SettingKeySiteConfig, map[string]interface{}{
-		"contact": map[string]interface{}{"telegram": "https://t.me/shop", "whatsapp": "https://wa.me/1234567890"},
+		"contact": map[string]interface{}{
+			"telegram":    "https://t.me/shop",
+			"whatsapp":    "https://wa.me/1234567890",
+			"qq":          "123456789",
+			"email":       "help@example.com",
+			"support_url": "https://example.com/support",
+		},
 	}); err != nil {
 		t.Fatalf("valid contact links rejected: %v", err)
 	}

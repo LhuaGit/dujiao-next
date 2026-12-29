@@ -832,6 +832,7 @@
           "favicon": "站點圖示地址",
           "telegram": "Telegram",
           "whatsapp": "WhatsApp",
+          "qq": "QQ",
           "email": "客服信箱",
           "supportUrl": "客服連結",
           "announcementEnabled": "啟用公告",

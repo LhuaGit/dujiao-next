@@ -140,7 +140,7 @@ func TestResellerSiteConfigServiceApplyPublicConfigOverlay(t *testing.T) {
 	if _, err := svc.UpdateUserSiteConfig(context.Background(), user.ID, ResellerSiteConfigInput{
 		SiteName: "Overlay Store",
 		Favicon:  "/uploads/reseller/favicon.png",
-		Support:  ResellerSupportInput{Email: "help@shop.example.test", SupportURL: "https://shop.example.test/support"},
+		Support:  ResellerSupportInput{QQ: "123456789", Email: "help@shop.example.test", SupportURL: "https://shop.example.test/support"},
 		SEO: ResellerSEOInput{
 			Title: LocalizedTextInput{"zh-CN": "覆盖标题", "en-US": "Overlay Title"},
 		},
@@ -185,7 +185,7 @@ func TestResellerSiteConfigServiceApplyPublicConfigOverlay(t *testing.T) {
 		t.Fatalf("main-site custom scripts must not run on reseller sites, got %+v", out["scripts"])
 	}
 	contact := resellerSiteConfigTestMap(out["contact"])
-	if contact["email"] != "help@shop.example.test" || contact["support_url"] != "https://shop.example.test/support" {
+	if contact["qq"] != "123456789" || contact["email"] != "help@shop.example.test" || contact["support_url"] != "https://shop.example.test/support" {
 		t.Fatalf("reseller contact fields should be emitted, got %+v", contact)
 	}
 	if _, exists := contact["telegram"]; exists {

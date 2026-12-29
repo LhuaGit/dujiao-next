@@ -373,6 +373,16 @@
                 <span>WhatsApp</span>
               </a>
               <a
+                v-if="getQQLink(contact?.qq)"
+                :href="getQQLink(contact?.qq)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex h-8.5 items-center gap-2 rounded-[10px] border bg-background px-3 text-[12.5px] font-medium text-foreground/85 transition-colors hover:border-primary/40 hover:bg-secondary hover:text-foreground"
+              >
+                <MessageSquare class="h-3.5 w-3.5 text-primary" />
+                <span>{{ getQQLabel(contact?.qq) }}</span>
+              </a>
+              <a
                 v-if="contact?.email"
                 :href="`mailto:${contact.email}`"
                 class="inline-flex h-8.5 items-center gap-2 rounded-[10px] border bg-background px-3 text-[12.5px] font-medium text-foreground/85 transition-colors hover:border-primary/40 hover:bg-secondary hover:text-foreground"
@@ -439,6 +449,7 @@ import {
   Mail,
   Menu,
   MessageCircle,
+  MessageSquare,
   Moon,
   Search,
   Send,
@@ -447,6 +458,7 @@ import {
   User,
   X,
 } from 'lucide-vue-next'
+import { getQQLabel, getQQLink } from '../../../utils/contactLink'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import BackToTop from '../../../components/BackToTop.vue'
 import MobileBottomNav from '../../../components/MobileBottomNav.vue'

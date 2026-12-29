@@ -57,6 +57,11 @@
               </svg>
               <span class="font-semibold">WhatsApp</span>
             </a>
+            <a v-if="getQQLink(contactConfig?.qq)" :href="getQQLink(contactConfig?.qq)" target="_blank" rel="noopener noreferrer"
+              class="flex items-center justify-center gap-3 rounded-2xl bg-secondary px-6 py-4 text-foreground transition-colors hover:bg-foreground hover:text-background">
+              <MessageSquare class="w-6 h-6 text-sky-500" />
+              <span class="font-semibold">{{ getQQLabel(contactConfig?.qq) }}</span>
+            </a>
             <a v-if="contactConfig?.email" :href="`mailto:${contactConfig.email}`"
               class="flex items-center justify-center gap-3 rounded-2xl bg-secondary px-6 py-4 text-foreground transition-colors hover:bg-foreground hover:text-background">
               <Mail class="w-6 h-6 text-amber-500" />
@@ -77,7 +82,8 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Check, Mail, Headphones } from 'lucide-vue-next'
+import { Check, Mail, Headphones, MessageSquare } from 'lucide-vue-next'
+import { getQQLabel, getQQLink } from '../utils/contactLink'
 import { useAbout } from '../composables/useAbout'
 
 const { t } = useI18n()

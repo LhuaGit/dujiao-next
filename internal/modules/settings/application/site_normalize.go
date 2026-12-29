@@ -129,8 +129,11 @@ func normalizeSiteFooterLinks(raw interface{}) []interface{} {
 
 func normalizeSiteContact(raw interface{}) map[string]interface{} {
 	result := map[string]interface{}{
-		"telegram": "",
-		"whatsapp": "",
+		"telegram":    "",
+		"whatsapp":    "",
+		"qq":          "",
+		"email":       "",
+		"support_url": "",
 	}
 	contactMap, ok := raw.(map[string]interface{})
 	if !ok {
@@ -138,6 +141,9 @@ func normalizeSiteContact(raw interface{}) map[string]interface{} {
 	}
 	result["telegram"] = normalizeSettingText(contactMap["telegram"])
 	result["whatsapp"] = normalizeSettingText(contactMap["whatsapp"])
+	result["qq"] = normalizeSettingText(contactMap["qq"])
+	result["email"] = strings.TrimPrefix(normalizeSettingText(contactMap["email"]), "mailto:")
+	result["support_url"] = normalizeSettingText(contactMap["support_url"])
 	return result
 }
 
@@ -158,6 +164,15 @@ func validateSiteSetting(value jsonmap.JSON) error {
 	}
 	if whatsApp, _ := contact["whatsapp"].(string); whatsApp != "" && !contactlink.IsWhatsApp(whatsApp) {
 		return &SettingFieldError{Field: "contact_whatsapp"}
+	}
+	if qq, _ := contact["qq"].(string); qq != "" && !contactlink.IsQQ(qq) {
+		return &SettingFieldError{Field: "contact_qq"}
+	}
+	if email, _ := contact["email"].(string); email != "" && !contactlink.IsEmail(email) {
+		return &SettingFieldError{Field: "contact_email"}
+	}
+	if supportURL, _ := contact["support_url"].(string); supportURL != "" && !contactlink.IsSupportURL(supportURL) {
+		return &SettingFieldError{Field: "contact_support_url"}
 	}
 	return nil
 }

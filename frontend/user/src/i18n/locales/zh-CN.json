@@ -780,6 +780,7 @@
           "favicon": "站点图标地址",
           "telegram": "Telegram",
           "whatsapp": "WhatsApp",
+          "qq": "QQ",
           "email": "客服邮箱",
           "supportUrl": "客服链接",
           "announcementEnabled": "启用公告",

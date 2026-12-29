@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
-	"net/mail"
 	"net/url"
 	"strings"
 
@@ -34,6 +33,7 @@ type ResellerAnnouncementInput struct {
 type ResellerSupportInput struct {
 	Telegram   string `json:"telegram"`
 	WhatsApp   string `json:"whatsapp"`
+	QQ         string `json:"qq"`
 	Email      string `json:"email"`
 	SupportURL string `json:"support_url"`
 }
@@ -133,18 +133,7 @@ func validateSupportURL(raw string) (string, error) {
 	if value == "" {
 		return "", nil
 	}
-	if strings.HasPrefix(value, "tg://") {
-		return value, nil
-	}
-	if strings.HasPrefix(value, "mailto:") {
-		addr := strings.TrimPrefix(value, "mailto:")
-		if _, err := mail.ParseAddress(addr); err != nil {
-			return "", resellercontract.ErrSiteConfigInvalid
-		}
-		return value, nil
-	}
-	parsed, err := url.Parse(value)
-	if err != nil || parsed.Host == "" || parsed.Scheme != "https" {
+	if !contactlink.IsSupportURL(value) {
 		return "", resellercontract.ErrSiteConfigInvalid
 	}
 	return value, nil
@@ -160,18 +149,20 @@ func NormalizeResellerSupport(input ResellerSupportInput) (jsonmap.JSON, error) 
 	if whatsApp != "" && !contactlink.IsWhatsApp(whatsApp) {
 		return nil, newResellerFieldError("support_whatsapp")
 	}
+	qq := trimLimit(input.QQ, 500)
+	if qq != "" && !contactlink.IsQQ(qq) {
+		return nil, newResellerFieldError("support_qq")
+	}
 	email := trimLimit(input.Email, 320)
 	email = strings.TrimPrefix(email, "mailto:")
-	if email != "" {
-		if _, err := mail.ParseAddress(email); err != nil {
-			return nil, newResellerFieldError("support_email")
-		}
+	if email != "" && !contactlink.IsEmail(email) {
+		return nil, newResellerFieldError("support_email")
 	}
 	supportURL, err := validateSupportURL(input.SupportURL)
 	if err != nil {
 		return nil, newResellerFieldError("support_url")
 	}
-	return jsonmap.JSON{"telegram": telegram, "whatsapp": whatsApp, "email": email, "support_url": supportURL}, nil
+	return jsonmap.JSON{"telegram": telegram, "whatsapp": whatsApp, "qq": qq, "email": email, "support_url": supportURL}, nil
 }
 
 func normalizeResellerAnnouncement(input ResellerAnnouncementInput) jsonmap.JSON {
@@ -492,7 +483,7 @@ func applyResellerSiteConfigToPublicConfig(out map[string]interface{}, cfg *rese
 	// A saved reseller config owns contact entirely: empty fields stay hidden
 	// instead of falling back to the main site's support channels.
 	contact := map[string]interface{}{}
-	for _, key := range []string{"telegram", "whatsapp", "email", "support_url"} {
+	for _, key := range []string{"telegram", "whatsapp", "qq", "email", "support_url"} {
 		if value, ok := cfg.SupportJSON[key].(string); ok && strings.TrimSpace(value) != "" {
 			contact[key] = value
 		}

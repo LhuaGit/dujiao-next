@@ -832,6 +832,7 @@
           "favicon": "Favicon URL",
           "telegram": "Telegram",
           "whatsapp": "WhatsApp",
+          "qq": "QQ",
           "email": "Support Email",
           "supportUrl": "Support URL",
           "announcementEnabled": "Enable Announcement",
