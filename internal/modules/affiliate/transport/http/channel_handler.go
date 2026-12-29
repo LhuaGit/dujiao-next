@@ -181,7 +181,7 @@ func (h *ChannelHandler) GetAffiliateDashboard(c *gin.Context) {
 		return
 	}
 
-	channelresponse.Success(c, gin.H{
+	payload := gin.H{
 		"opened":               dashboard.Opened,
 		"affiliate_code":       dashboard.AffiliateCode,
 		"promotion_path":       dashboard.PromotionPath,
@@ -193,7 +193,11 @@ func (h *ChannelHandler) GetAffiliateDashboard(c *gin.Context) {
 		"withdrawn_commission": dashboard.WithdrawnCommission,
 		"min_withdraw_amount":  setting.MinWithdrawAmount,
 		"withdraw_channels":    setting.WithdrawChannels,
-	})
+	}
+	if dashboard.CommissionRatePercent != nil {
+		payload["commission_rate_percent"] = dashboard.CommissionRatePercent
+	}
+	channelresponse.Success(c, payload)
 }
 
 // ListAffiliateCommissions GET /api/v1/channel/affiliate/commissions

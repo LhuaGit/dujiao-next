@@ -39,6 +39,7 @@ func (s *Service) GetUserDashboard(userID uint) (Dashboard, error) {
 	dashboard.Opened = true
 	dashboard.AffiliateCode = profile.AffiliateCode
 	dashboard.Status = profile.Status
+	dashboard.CommissionRatePercent = profile.CommissionRatePercent
 	dashboard.PromotionPath = "/?aff=" + profile.AffiliateCode
 	dashboard.ClickCount = stats.ClickCount
 	dashboard.ValidOrderCount = stats.ValidOrderCount
@@ -82,7 +83,7 @@ func (s *Service) GetProductRates(userID, productID uint) (ProductRates, error) 
 	product := products[0]
 	globalRate := decimal.NewFromFloat(setting.CommissionRate).Round(2)
 
-	productRate := ResolveAffiliateRate(nil, product.AffiliateRatePercent, globalRate)
+	productRate := ResolveAffiliateRate(profile.CommissionRatePercent, nil, product.AffiliateRatePercent, globalRate)
 	result.RatePercent = money.FromDecimal(productRate)
 	if s.skuRepo == nil {
 		return result, nil
@@ -92,7 +93,7 @@ func (s *Service) GetProductRates(userID, productID uint) (ProductRates, error) 
 		return result, err
 	}
 	for _, sku := range skus {
-		rate := ResolveAffiliateRate(sku.AffiliateRatePercent, product.AffiliateRatePercent, globalRate)
+		rate := ResolveAffiliateRate(profile.CommissionRatePercent, sku.AffiliateRatePercent, product.AffiliateRatePercent, globalRate)
 		result.SKUs = append(result.SKUs, SKURate{SKUID: sku.ID, RatePercent: money.FromDecimal(rate)})
 	}
 	return result, nil
@@ -144,12 +145,13 @@ func (s *Service) ListAdminUsers(filter AdminProfileListFilter) ([]AdminUserItem
 		return []AdminUserItem{}, 0, nil
 	}
 	rows, total, err := s.repo.ListProfiles(affiliatecontract.ProfileListFilter{
-		Page:     filter.Page,
-		PageSize: filter.PageSize,
-		UserID:   filter.UserID,
-		Status:   strings.TrimSpace(filter.Status),
-		Code:     strings.TrimSpace(filter.Code),
-		Keyword:  strings.TrimSpace(filter.Keyword),
+		Page:          filter.Page,
+		PageSize:      filter.PageSize,
+		UserID:        filter.UserID,
+		Status:        strings.TrimSpace(filter.Status),
+		Code:          strings.TrimSpace(filter.Code),
+		Keyword:       strings.TrimSpace(filter.Keyword),
+		HasCustomRate: filter.HasCustomRate,
 	})
 	if err != nil {
 		return nil, 0, err

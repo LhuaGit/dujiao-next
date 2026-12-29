@@ -8,6 +8,7 @@ import (
 	"github.com/dujiao-next/internal/constants"
 	affiliatecontract "github.com/dujiao-next/internal/modules/affiliate/contract"
 	affiliatedomain "github.com/dujiao-next/internal/modules/affiliate/domain"
+	"github.com/dujiao-next/internal/shared/money"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -74,6 +75,44 @@ func (r *Store) BatchUpdateProfileStatus(ids []uint, status string, updatedAt ti
 	return result.RowsAffected, nil
 }
 
+// UpdateProfileCommissionRate 更新推广档案的独立返佣比例（nil 表示清除独立配置、恢复默认规则）
+func (r *Store) UpdateProfileCommissionRate(id uint, rate *money.Amount, updatedAt time.Time) error {
+	if id == 0 {
+		return nil
+	}
+	var rateVal interface{}
+	if rate != nil {
+		rateVal = *rate
+	}
+	return r.db.Model(&affiliatedomain.Profile{}).
+		Where("id = ? AND deleted_at IS NULL", id).
+		Updates(map[string]interface{}{
+			"commission_rate_percent": rateVal,
+			"updated_at":              updatedAt,
+		}).Error
+}
+
+// BatchUpdateProfileCommissionRate 批量更新推广档案的独立返佣比例（nil 表示批量恢复默认规则）
+func (r *Store) BatchUpdateProfileCommissionRate(ids []uint, rate *money.Amount, updatedAt time.Time) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	var rateVal interface{}
+	if rate != nil {
+		rateVal = *rate
+	}
+	result := r.db.Model(&affiliatedomain.Profile{}).
+		Where("id IN ? AND deleted_at IS NULL", ids).
+		Updates(map[string]interface{}{
+			"commission_rate_percent": rateVal,
+			"updated_at":              updatedAt,
+		})
+	if result.Error != nil {
+		return 0, result.Error
+	}
+	return result.RowsAffected, nil
+}
+
 // GetProfileByUserID 按用户ID获取推广档案
 func (r *Store) GetProfileByUserID(userID uint) (*affiliatedomain.Profile, error) {
 	if userID == 0 {
@@ -121,6 +160,13 @@ func (r *Store) ListProfiles(filter affiliatecontract.ProfileListFilter) ([]affi
 	}
 	if status := strings.TrimSpace(filter.Status); status != "" {
 		query = query.Where("affiliate_profiles.status = ?", status)
+	}
+	if filter.HasCustomRate != nil {
+		if *filter.HasCustomRate {
+			query = query.Where("affiliate_profiles.commission_rate_percent IS NOT NULL")
+		} else {
+			query = query.Where("affiliate_profiles.commission_rate_percent IS NULL")
+		}
 	}
 	if keyword := strings.TrimSpace(filter.Keyword); keyword != "" {
 		like := "%" + keyword + "%"

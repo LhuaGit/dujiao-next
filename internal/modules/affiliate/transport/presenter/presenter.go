@@ -10,19 +10,21 @@ import (
 
 // Profile 推广用户资料响应
 type Profile struct {
-	ID            uint      `json:"id"`
-	AffiliateCode string    `json:"code"`
-	Status        string    `json:"status"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID                    uint          `json:"id"`
+	AffiliateCode         string        `json:"code"`
+	Status                string        `json:"status"`
+	CommissionRatePercent *money.Amount `json:"commission_rate_percent,omitempty"`
+	CreatedAt             time.Time     `json:"created_at"`
 }
 
 // NewProfile 从 affiliatedomain.Profile 构造响应
 func NewProfile(p *affiliatedomain.Profile) Profile {
 	return Profile{
-		ID:            p.ID,
-		AffiliateCode: p.AffiliateCode,
-		Status:        p.Status,
-		CreatedAt:     p.CreatedAt,
+		ID:                    p.ID,
+		AffiliateCode:         p.AffiliateCode,
+		Status:                p.Status,
+		CommissionRatePercent: p.CommissionRatePercent,
+		CreatedAt:             p.CreatedAt,
 	}
 	// 排除：UserID、User、UpdatedAt
 }

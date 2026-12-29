@@ -138,15 +138,20 @@ func TestBatchUpdateAffiliateProfileStatus(t *testing.T) {
 	}
 }
 
-// 看板必须带出推广账号状态，前台据此隐藏停用账号的推广入口。
+// 看板必须带出推广账号状态和用户独立返佣比例，前台据此展示。
 func TestGetUserDashboardExposesProfileStatus(t *testing.T) {
-	svc, db, _ := setupAffiliateServiceTest(t)
+	svc, db, store := setupAffiliateServiceTest(t)
 	if err := db.AutoMigrate(&affiliatedomain.Commission{}, &affiliatedomain.Click{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	for _, status := range []string{constants.AffiliateProfileStatusActive, constants.AffiliateProfileStatusDisabled} {
 		user := createAffiliateTestUser(t, db, status+"@example.com")
-		createAffiliateTestProfile(t, db, user.ID, "ST"+status[:3], status)
+		profile := createAffiliateTestProfile(t, db, user.ID, "ST"+status[:3], status)
+		if status == constants.AffiliateProfileStatusActive {
+			if err := store.UpdateProfileCommissionRate(profile.ID, ratePtr("22.5"), time.Now()); err != nil {
+				t.Fatalf("set commission rate: %v", err)
+			}
+		}
 		dashboard, err := svc.GetUserDashboard(user.ID)
 		if err != nil {
 			t.Fatalf("GetUserDashboard(%s): %v", status, err)
@@ -154,6 +159,121 @@ func TestGetUserDashboardExposesProfileStatus(t *testing.T) {
 		if !dashboard.Opened || dashboard.Status != status {
 			t.Fatalf("status %s: opened=%v status=%q", status, dashboard.Opened, dashboard.Status)
 		}
+		if status == constants.AffiliateProfileStatusActive {
+			if dashboard.CommissionRatePercent == nil || dashboard.CommissionRatePercent.String() != "22.50" {
+				t.Fatalf("expected custom rate 22.50 on dashboard, got %+v", dashboard.CommissionRatePercent)
+			}
+		} else if dashboard.CommissionRatePercent != nil {
+			t.Fatalf("expected nil custom rate on dashboard, got %+v", dashboard.CommissionRatePercent)
+		}
+	}
+}
+
+func TestUpdateAndBatchUpdateAffiliateProfileCommissionRate(t *testing.T) {
+	svc, db, store := setupAffiliateServiceTest(t)
+	if err := db.AutoMigrate(&affiliatedomain.Commission{}); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	userA := createAffiliateTestUser(t, db, "rate-a@example.com")
+	userB := createAffiliateTestUser(t, db, "rate-b@example.com")
+	profileA := createAffiliateTestProfile(t, db, userA.ID, "RATEA001", constants.AffiliateProfileStatusActive)
+	profileB := createAffiliateTestProfile(t, db, userB.ID, "RATEB001", constants.AffiliateProfileStatusActive)
+
+	// 单条设置比例（含边界值 0 与 >100 校验）
+	if _, err := svc.UpdateAffiliateProfileCommissionRate(profileA.ID, ratePtr("-1")); !errors.Is(err, affiliateapp.ErrCommissionRateInvalid) {
+		t.Fatalf("negative rate: err=%v, want ErrCommissionRateInvalid", err)
+	}
+	if _, err := svc.UpdateAffiliateProfileCommissionRate(profileA.ID, ratePtr("100.01")); !errors.Is(err, affiliateapp.ErrCommissionRateInvalid) {
+		t.Fatalf("over 100 rate: err=%v, want ErrCommissionRateInvalid", err)
+	}
+	updatedA, err := svc.UpdateAffiliateProfileCommissionRate(profileA.ID, ratePtr("25.5"))
+	if err != nil || updatedA == nil || updatedA.CommissionRatePercent == nil || updatedA.CommissionRatePercent.String() != "25.50" {
+		t.Fatalf("set rate 25.5 failed: profile=%+v err=%v", updatedA, err)
+	}
+
+	// 按 HasCustomRate 筛选列表
+	onlyCustom := true
+	onlyDefault := false
+	customRows, customTotal, err := svc.ListAdminUsers(affiliateapp.AdminProfileListFilter{Page: 1, PageSize: 20, HasCustomRate: &onlyCustom})
+	if err != nil || customTotal != 1 || len(customRows) != 1 || customRows[0].Profile.ID != profileA.ID {
+		t.Fatalf("has_custom_rate=true: total=%d rows=%+v err=%v", customTotal, customRows, err)
+	}
+	defaultRows, defaultTotal, err := svc.ListAdminUsers(affiliateapp.AdminProfileListFilter{Page: 1, PageSize: 20, HasCustomRate: &onlyDefault})
+	if err != nil || defaultTotal != 1 || len(defaultRows) != 1 || defaultRows[0].Profile.ID != profileB.ID {
+		t.Fatalf("has_custom_rate=false: total=%d rows=%+v err=%v", defaultTotal, defaultRows, err)
+	}
+
+	// 单条清除为 nil（恢复默认规则）
+	clearedA, err := svc.UpdateAffiliateProfileCommissionRate(profileA.ID, nil)
+	if err != nil || clearedA == nil || clearedA.CommissionRatePercent != nil {
+		t.Fatalf("clear rate failed: profile=%+v err=%v", clearedA, err)
+	}
+
+	// 批量设置比例为 0（不返佣）再批量恢复默认
+	count, err := svc.BatchUpdateAffiliateProfileCommissionRate([]uint{profileA.ID, profileB.ID}, ratePtr("0"))
+	if err != nil || count != 2 {
+		t.Fatalf("batch set 0 failed: count=%d err=%v", count, err)
+	}
+	for _, id := range []uint{profileA.ID, profileB.ID} {
+		reloaded, err := store.GetProfileByID(id)
+		if err != nil || reloaded == nil || reloaded.CommissionRatePercent == nil || reloaded.CommissionRatePercent.String() != "0.00" {
+			t.Fatalf("profile %d expected 0.00, got %+v err=%v", id, reloaded, err)
+		}
+	}
+	count, err = svc.BatchUpdateAffiliateProfileCommissionRate([]uint{profileA.ID, profileB.ID}, nil)
+	if err != nil || count != 2 {
+		t.Fatalf("batch reset failed: count=%d err=%v", count, err)
+	}
+	for _, id := range []uint{profileA.ID, profileB.ID} {
+		reloaded, err := store.GetProfileByID(id)
+		if err != nil || reloaded == nil || reloaded.CommissionRatePercent != nil {
+			t.Fatalf("profile %d expected nil after reset, got %+v err=%v", id, reloaded, err)
+		}
+	}
+}
+
+func TestSetUserAffiliateCommissionRateAutoOpensProfile(t *testing.T) {
+	svc, db, _ := setupAffiliateServiceTest(t)
+
+	// 未开通返利的正常用户：自动开通并写入独立比例
+	user := createAffiliateTestUser(t, db, "new-agent@example.com")
+	if _, err := svc.SetUserAffiliateCommissionRate(user.ID, nil); !errors.Is(err, affiliateapp.ErrCommissionRateInvalid) {
+		t.Fatalf("new user nil rate: err=%v, want ErrCommissionRateInvalid", err)
+	}
+	created, err := svc.SetUserAffiliateCommissionRate(user.ID, ratePtr("35"))
+	if err != nil {
+		t.Fatalf("SetUserAffiliateCommissionRate create failed: %v", err)
+	}
+	if created == nil || created.UserID != user.ID || created.Status != constants.AffiliateProfileStatusActive || created.AffiliateCode == "" {
+		t.Fatalf("unexpected auto-opened profile: %+v", created)
+	}
+	if created.CommissionRatePercent == nil || created.CommissionRatePercent.String() != "35.00" {
+		t.Fatalf("expected rate 35.00, got %+v", created.CommissionRatePercent)
+	}
+
+	// 已开通返利的用户：更新为新比例，再传 nil 恢复默认
+	updated, err := svc.SetUserAffiliateCommissionRate(user.ID, ratePtr("12.75"))
+	if err != nil || updated == nil || updated.ID != created.ID || updated.CommissionRatePercent == nil || updated.CommissionRatePercent.String() != "12.75" {
+		t.Fatalf("update existing user rate failed: %+v err=%v", updated, err)
+	}
+	cleared, err := svc.SetUserAffiliateCommissionRate(user.ID, nil)
+	if err != nil || cleared == nil || cleared.CommissionRatePercent != nil {
+		t.Fatalf("clear existing user rate failed: %+v err=%v", cleared, err)
+	}
+
+	// 禁用用户不能自动开通
+	disabledUser := createAffiliateTestUser(t, db, "disabled-agent@example.com")
+	if err := db.Model(&disabledUser).Update("status", constants.UserStatusDisabled).Error; err != nil {
+		t.Fatalf("disable user: %v", err)
+	}
+	if _, err := svc.SetUserAffiliateCommissionRate(disabledUser.ID, ratePtr("20")); !errors.Is(err, affiliateapp.ErrUserDisabled) {
+		t.Fatalf("disabled user: err=%v, want ErrUserDisabled", err)
+	}
+
+	// 不存在的用户返回 ErrNotFound
+	if _, err := svc.SetUserAffiliateCommissionRate(999999, ratePtr("20")); !errors.Is(err, affiliateapp.ErrNotFound) {
+		t.Fatalf("missing user: err=%v, want ErrNotFound", err)
 	}
 }
 

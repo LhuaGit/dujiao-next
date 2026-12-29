@@ -63,7 +63,7 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 		return nil
 	}
 
-	calculation, err := s.calculateCommission(order, setting.CommissionRate)
+	calculation, err := s.calculateCommission(order, profile.CommissionRatePercent, setting.CommissionRate)
 	if err != nil {
 		return err
 	}
@@ -264,12 +264,15 @@ func (s *Service) resolveAffiliateProfileForOrder(order *orderdomain.Order) (*af
 	return nil, nil
 }
 
-// ResolveAffiliateRate 按 SKU → 商品 → 全站 的优先级解析返利比例（百分比）。
+// ResolveAffiliateRate 按 用户独立比例 → SKU → 商品 → 全站 的优先级解析返利比例（百分比）。
 //
-// 任一层显式配置了比例即停止向上继承：0 表示该层级单独关闭返利，
-// 因此配置为 0 的 SKU 不会回退到商品或全站比例。
+// 用户独立比例（userRate != nil）拥有最高优先级，直接覆盖 SKU、商品与全站默认规则（即使商品或 SKU 设为 0%）。
+// 未配置用户独立比例时，沿用默认规则：SKU → 商品 → 全站，且商品显式设为 0 时整个商品不参与返利。
 // 结果被约束在 0-100 之间；返回 0 时调用方应视为该订单项不参与返利。
-func ResolveAffiliateRate(skuRate, productRate *money.Amount, globalRate decimal.Decimal) decimal.Decimal {
+func ResolveAffiliateRate(userRate, skuRate, productRate *money.Amount, globalRate decimal.Decimal) decimal.Decimal {
+	if userRate != nil {
+		return clampAffiliateRate(userRate.Decimal)
+	}
 	// 商品显式设为 0 表示整个商品不参与返利，SKU 上残留的比例不再生效。
 	if productRate != nil && clampAffiliateRate(productRate.Decimal).IsZero() {
 		return decimal.Zero
@@ -305,11 +308,48 @@ type commissionCalculation struct {
 
 // calculateCommission 按订单项解析各自生效的返利比例并汇总佣金。
 //
-// 比例优先级为 SKU → 商品 → 全站；任一层显式配置 0 即表示该订单项不参与返利，
-// 因此不会回退到更上层的非零比例。
-func (s *Service) calculateCommission(order *orderdomain.Order, globalCommissionRate float64) (commissionCalculation, error) {
+// 比例优先级为 用户独立比例 → SKU → 商品 → 全站：
+// - 若推广用户配置了独立比例（userRate != nil），直接按该比例结算全部订单项（0 表示不返佣）；
+// - 否则按商品/SKU/全站默认规则逐项解析。
+func (s *Service) calculateCommission(order *orderdomain.Order, userRate *money.Amount, globalCommissionRate float64) (commissionCalculation, error) {
 	result := commissionCalculation{}
-	if order == nil || s.productRepo == nil {
+	if order == nil {
+		return result, nil
+	}
+
+	globalRate := decimal.NewFromFloat(globalCommissionRate).Round(2)
+	targetOrders := order.Children
+	if len(targetOrders) == 0 {
+		targetOrders = []orderdomain.Order{*order}
+	}
+
+	if userRate != nil {
+		rate := ResolveAffiliateRate(userRate, nil, nil, globalRate)
+		if rate.LessThanOrEqual(decimal.Zero) {
+			return result, nil
+		}
+		baseTotal := decimal.Zero
+		commissionRaw := decimal.Zero
+		for _, current := range targetOrders {
+			for _, item := range current.Items {
+				payable := item.TotalPrice.Decimal.Sub(item.CouponDiscount.Decimal).Round(2)
+				if payable.LessThanOrEqual(decimal.Zero) {
+					continue
+				}
+				baseTotal = baseTotal.Add(payable)
+				commissionRaw = commissionRaw.Add(payable.Mul(rate).Div(decimal.NewFromInt(100)))
+			}
+		}
+		baseTotal = baseTotal.Round(2)
+		result.BaseAmount = baseTotal
+		result.CommissionAmount = commissionRaw.Round(2)
+		if baseTotal.GreaterThan(decimal.Zero) {
+			result.RatePercent = commissionRaw.Div(baseTotal).Mul(decimal.NewFromInt(100)).Round(2)
+		}
+		return result, nil
+	}
+
+	if s.productRepo == nil {
 		return result, nil
 	}
 	productIDs := collectAffiliateItemIDs(order, func(item orderdomain.OrderItem) uint { return item.ProductID })
@@ -327,13 +367,6 @@ func (s *Service) calculateCommission(order *orderdomain.Order, globalCommission
 	skuMap, err := s.loadAffiliateSKUMap(order)
 	if err != nil {
 		return result, err
-	}
-
-	globalRate := decimal.NewFromFloat(globalCommissionRate).Round(2)
-
-	targetOrders := order.Children
-	if len(targetOrders) == 0 {
-		targetOrders = []orderdomain.Order{*order}
 	}
 
 	baseTotal := decimal.Zero
@@ -356,7 +389,7 @@ func (s *Service) calculateCommission(order *orderdomain.Order, globalCommission
 					skuRate = sku.AffiliateRatePercent
 				}
 			}
-			rate := ResolveAffiliateRate(skuRate, product.AffiliateRatePercent, globalRate)
+			rate := ResolveAffiliateRate(nil, skuRate, product.AffiliateRatePercent, globalRate)
 			if rate.LessThanOrEqual(decimal.Zero) {
 				continue
 			}

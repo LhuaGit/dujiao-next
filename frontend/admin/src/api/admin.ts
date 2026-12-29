@@ -498,6 +498,12 @@ export const adminAPI = {
     api.patch(`/admin/affiliates/users/${id}/status`, data),
   batchUpdateAffiliateUserStatus: (data: { profile_ids: number[]; status: string }) =>
     api.patch('/admin/affiliates/users/batch-status', data),
+  updateAffiliateUserCommissionRate: (id: number, data: { commission_rate_percent: number | null }) =>
+    api.patch(`/admin/affiliates/users/${id}/commission-rate`, data),
+  batchUpdateAffiliateUserCommissionRate: (data: { profile_ids: number[]; commission_rate_percent: number | null }) =>
+    api.patch('/admin/affiliates/users/batch-commission-rate', data),
+  upsertAffiliateUserCommissionRate: (data: { user_id: number; commission_rate_percent: number | null }) =>
+    api.post('/admin/affiliates/users/commission-rate', data),
   getAffiliateCommissions: (params?: Record<string, unknown>) => api.get('/admin/affiliates/commissions', { params }),
   getAffiliateWithdraws: (params?: Record<string, unknown>) => api.get('/admin/affiliates/withdraws', { params }),
   rejectAffiliateWithdraw: (id: number, data: { reason?: string }) => api.post(`/admin/affiliates/withdraws/${id}/reject`, data),

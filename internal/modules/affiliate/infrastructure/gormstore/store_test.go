@@ -179,3 +179,46 @@ func TestStoreWithinTransactionRollsBack(t *testing.T) {
 		t.Fatalf("transaction committed %d profile rows", count)
 	}
 }
+
+func TestStoreProfileCommissionRatePersistenceAndFilter(t *testing.T) {
+	store, db := openTestStore(t)
+	userA := &userdomain.User{Email: "store-rate-a@example.com", PasswordHash: "x", Status: constants.UserStatusActive}
+	userB := &userdomain.User{Email: "store-rate-b@example.com", PasswordHash: "x", Status: constants.UserStatusActive}
+	if err := db.Create(userA).Error; err != nil {
+		t.Fatalf("create userA: %v", err)
+	}
+	if err := db.Create(userB).Error; err != nil {
+		t.Fatalf("create userB: %v", err)
+	}
+	profileA := createTestProfile(t, store, userA.ID, "STRATEA")
+	profileB := createTestProfile(t, store, userB.ID, "STRATEB")
+
+	rate := money.FromDecimal(decimal.RequireFromString("18.75"))
+	if err := store.UpdateProfileCommissionRate(profileA.ID, &rate, time.Now()); err != nil {
+		t.Fatalf("update rate: %v", err)
+	}
+	gotA, err := store.GetProfileByID(profileA.ID)
+	if err != nil || gotA == nil || gotA.CommissionRatePercent == nil || gotA.CommissionRatePercent.String() != "18.75" {
+		t.Fatalf("expected 18.75, got %+v err=%v", gotA, err)
+	}
+
+	onlyCustom := true
+	rows, total, err := store.ListProfiles(affiliatecontract.ProfileListFilter{Page: 1, PageSize: 20, HasCustomRate: &onlyCustom})
+	if err != nil || total != 1 || len(rows) != 1 || rows[0].ID != profileA.ID {
+		t.Fatalf("filter has_custom_rate=true failed: total=%d rows=%+v err=%v", total, rows, err)
+	}
+
+	onlyDefault := false
+	rows, total, err = store.ListProfiles(affiliatecontract.ProfileListFilter{Page: 1, PageSize: 20, HasCustomRate: &onlyDefault})
+	if err != nil || total != 1 || len(rows) != 1 || rows[0].ID != profileB.ID {
+		t.Fatalf("filter has_custom_rate=false failed: total=%d rows=%+v err=%v", total, rows, err)
+	}
+
+	if err := store.UpdateProfileCommissionRate(profileA.ID, nil, time.Now()); err != nil {
+		t.Fatalf("clear rate: %v", err)
+	}
+	gotA, err = store.GetProfileByID(profileA.ID)
+	if err != nil || gotA == nil || gotA.CommissionRatePercent != nil {
+		t.Fatalf("expected nil after clearing rate, got %+v err=%v", gotA, err)
+	}
+}

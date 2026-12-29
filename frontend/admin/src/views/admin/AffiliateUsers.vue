@@ -2,8 +2,9 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { adminAPI } from '@/api/admin'
+import { adminAPI, type AdminAffiliateSetting } from '@/api/admin'
 import { AFFILIATE_PROFILE_STATUS_ACTIVE, AFFILIATE_PROFILE_STATUS_DISABLED } from '@/constants/affiliate'
+import { useAdminAuthStore } from '@/stores/auth'
 import IdCell from '@/components/IdCell.vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -12,19 +13,23 @@ import { toggleArrayMember } from '@/lib/utils'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableSkeleton from '@/components/TableSkeleton.vue'
 import ListPagination from '@/components/ListPagination.vue'
+import AffiliateUserRateModal, { type AffiliateRateTarget } from '@/views/admin/components/AffiliateUserRateModal.vue'
 import { useListRefresh, type ListFetchOptions } from '@/composables/useListRefresh'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatAffiliateRateValue, parseAffiliateRate } from '@/utils/affiliateRate'
 import { formatDate } from '@/utils/format'
 import { confirmAction } from '@/utils/confirm'
 import { notifyError, notifySuccess } from '@/utils/notify'
 import { adminUrl } from '@/utils/adminBase'
 
 const { t } = useI18n()
+const authStore = useAdminAuthStore()
 const loading = ref(true)
 const { refreshing, refreshList } = useListRefresh()
 const operatingProfileID = ref<number | null>(null)
 const rows = ref<any[]>([])
 const selectedIds = ref<number[]>([])
+const defaultCommissionRate = ref<number | null>(null)
 const pagination = ref({
   page: 1,
   page_size: 20,
@@ -36,9 +41,25 @@ const filters = reactive({
   keyword: '',
   code: '',
   status: '__all__',
+  rateMode: '__all__',
 })
 
+const canCreateRate = computed(
+  () => authStore.hasPermission('POST:/admin/affiliates/users/commission-rate') && authStore.hasPermission('GET:/admin/users'),
+)
+const canEditRate = computed(() => authStore.hasPermission('PATCH:/admin/affiliates/users/1/commission-rate'))
+const canBatchEditRate = computed(() => authStore.hasPermission('PATCH:/admin/affiliates/users/batch-commission-rate'))
+
+const rateModalOpen = ref(false)
+const rateModalMode = ref<'create' | 'edit' | 'batch'>('edit')
+const rateModalTarget = ref<AffiliateRateTarget | null>(null)
+
 const normalizeFilterValue = (value: string) => (value === '__all__' ? '' : value)
+const resolveHasCustomRateFilter = (mode: string): boolean | undefined => {
+  if (mode === 'custom') return true
+  if (mode === 'default') return false
+  return undefined
+}
 const userDetailLink = (userId: number) => adminUrl(`/users/${userId}`)
 
 const parseNumber = (value: unknown, fallback = 0) => {
@@ -63,6 +84,17 @@ const conversionRateText = (stats: Record<string, unknown> | undefined) => {
   return `${value.toFixed(2)}%`
 }
 
+const fetchDefaultRate = async () => {
+  if (!authStore.hasPermission('GET:/admin/settings/affiliate')) return
+  try {
+    const res = await adminAPI.getAffiliateSettings()
+    const data = res.data?.data as AdminAffiliateSetting | undefined
+    defaultCommissionRate.value = parseAffiliateRate(data?.commission_rate)
+  } catch {
+    defaultCommissionRate.value = null
+  }
+}
+
 const fetchRows = async (page = 1, options: ListFetchOptions = {}) => {
   if (!options.preserveRows) loading.value = true
   try {
@@ -72,6 +104,7 @@ const fetchRows = async (page = 1, options: ListFetchOptions = {}) => {
       keyword: filters.keyword || undefined,
       code: filters.code || undefined,
       status: normalizeFilterValue(filters.status) || undefined,
+      has_custom_rate: resolveHasCustomRateFilter(filters.rateMode),
     })
     rows.value = (response.data.data as any[]) || []
     const currentIDs = new Set(
@@ -130,6 +163,30 @@ const statusClass = (status?: string) => {
 const resolveProfileID = (row: Record<string, unknown>) => Number((row?.profile as Record<string, unknown>)?.id || row?.id || 0)
 const resolveUserID = (row: Record<string, unknown>) => Number((row?.profile as Record<string, unknown>)?.user_id || row?.user_id || 0)
 const resolveProfileStatus = (row: Record<string, unknown>) => String((row?.profile as Record<string, unknown>)?.status || row?.status || '').trim()
+const resolveProfileRate = (row: Record<string, unknown>) =>
+  parseAffiliateRate((row?.profile as Record<string, unknown>)?.commission_rate_percent ?? row?.commission_rate_percent)
+
+const rateBadgeClass = (row: Record<string, unknown>) => {
+  const rate = resolveProfileRate(row)
+  if (rate === null) return 'border-border bg-muted/30 text-muted-foreground'
+  if (rate === 0) return 'border-amber-200 bg-amber-50 text-amber-700'
+  return 'border-sky-200 bg-sky-50 text-sky-700'
+}
+
+const rateBadgeText = (row: Record<string, unknown>) => {
+  const rate = resolveProfileRate(row)
+  if (rate === null) {
+    if (defaultCommissionRate.value !== null) {
+      return t('admin.affiliatesUsers.rate.defaultWithRate', {
+        rate: formatAffiliateRateValue(defaultCommissionRate.value),
+      })
+    }
+    return t('admin.affiliatesUsers.rate.default')
+  }
+  if (rate === 0) return t('admin.affiliatesUsers.rate.customZero')
+  return t('admin.affiliatesUsers.rate.custom', { rate: formatAffiliateRateValue(rate) })
+}
+
 const canToggleStatus = (row: Record<string, unknown>) => resolveProfileID(row) > 0
 const allSelected = computed(() => {
   if (rows.value.length === 0) return false
@@ -151,6 +208,39 @@ const toggleSelectAll = () => {
 
 const toggleAffiliateUserSelected = (id: number, v: boolean | 'indeterminate') => {
   toggleArrayMember(selectedIds, id, v)
+}
+
+const openCreateRateModal = () => {
+  rateModalMode.value = 'create'
+  rateModalTarget.value = null
+  rateModalOpen.value = true
+}
+
+const openEditRateModal = (row: Record<string, any>) => {
+  rateModalMode.value = 'edit'
+  rateModalTarget.value = {
+    profileId: resolveProfileID(row),
+    userId: resolveUserID(row),
+    code: String(row?.profile?.code || row?.profile?.affiliate_code || ''),
+    displayName: row?.profile?.user?.display_name,
+    email: row?.profile?.user?.email,
+    commissionRatePercent: row?.profile?.commission_rate_percent ?? row?.commission_rate_percent,
+  }
+  rateModalOpen.value = true
+}
+
+const openBatchRateModal = () => {
+  if (selectedIds.value.length === 0) return
+  rateModalMode.value = 'batch'
+  rateModalTarget.value = null
+  rateModalOpen.value = true
+}
+
+const handleRateModalSuccess = async () => {
+  if (rateModalMode.value === 'batch') {
+    selectedIds.value = []
+  }
+  await reloadCurrentPage()
 }
 
 const toggleProfileStatus = async (row: Record<string, unknown>) => {
@@ -219,6 +309,7 @@ const batchUpdateStatus = async (status: string) => {
 }
 
 onMounted(() => {
+  fetchDefaultRate()
   fetchRows()
 })
 </script>
@@ -227,6 +318,9 @@ onMounted(() => {
   <div class="space-y-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <h1 class="text-2xl font-semibold">{{ t('admin.affiliatesUsers.title') }}</h1>
+      <Button v-if="canCreateRate" size="sm" @click="openCreateRateModal">
+        {{ t('admin.affiliatesUsers.actions.addUserRate') }}
+      </Button>
     </div>
 
     <div class="rounded-xl border border-border bg-card p-4 shadow-sm">
@@ -249,8 +343,29 @@ onMounted(() => {
             </SelectContent>
           </Select>
         </div>
+        <div class="w-full md:w-44">
+          <Select v-model="filters.rateMode" @update:modelValue="handleSearch">
+            <SelectTrigger class="h-9 w-full">
+              <SelectValue :placeholder="t('admin.affiliatesUsers.filters.rateAll')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">{{ t('admin.affiliatesUsers.filters.rateAll') }}</SelectItem>
+              <SelectItem value="custom">{{ t('admin.affiliatesUsers.filters.rateCustom') }}</SelectItem>
+              <SelectItem value="default">{{ t('admin.affiliatesUsers.filters.rateDefault') }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <div class="flex-1"></div>
         <template v-if="selectedIds.length > 0">
+          <Button
+            v-if="canBatchEditRate"
+            size="sm"
+            variant="outline"
+            class="border-sky-200 text-sky-700 hover:bg-sky-50"
+            @click="openBatchRateModal"
+          >
+            {{ t('admin.affiliatesUsers.batch.setRate') }}
+          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -273,7 +388,7 @@ onMounted(() => {
     </div>
 
     <div class="rounded-xl border border-border bg-card overflow-x-auto">
-      <Table class="min-w-[1100px]">
+      <Table class="min-w-[1280px]">
         <TableHeader class="border-b border-border bg-muted/40 text-xs uppercase text-muted-foreground">
           <TableRow>
             <TableHead class="px-6 py-3">
@@ -282,6 +397,7 @@ onMounted(() => {
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.id') }}</TableHead>
             <TableHead class="min-w-[160px] px-6 py-3">{{ t('admin.affiliatesUsers.table.user') }}</TableHead>
             <TableHead class="min-w-[140px] px-6 py-3">{{ t('admin.affiliatesUsers.table.code') }}</TableHead>
+            <TableHead class="min-w-[140px] px-6 py-3">{{ t('admin.affiliatesUsers.table.commissionRate') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.clicks') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.validOrders') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.conversionRate') }}</TableHead>
@@ -290,17 +406,17 @@ onMounted(() => {
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.withdrawn') }}</TableHead>
             <TableHead class="min-w-[90px] px-6 py-3">{{ t('admin.affiliatesUsers.table.status') }}</TableHead>
             <TableHead class="min-w-[140px] px-6 py-3">{{ t('admin.affiliatesUsers.table.createdAt') }}</TableHead>
-            <TableHead class="min-w-[140px] px-6 py-3 text-right">{{ t('admin.affiliatesUsers.table.action') }}</TableHead>
+            <TableHead class="min-w-[180px] px-6 py-3 text-right">{{ t('admin.affiliatesUsers.table.action') }}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody class="divide-y divide-border">
           <TableRow v-if="loading">
-            <TableCell :colspan="13" class="p-0">
-              <TableSkeleton :columns="13" :rows="5" />
+            <TableCell :colspan="14" class="p-0">
+              <TableSkeleton :columns="14" :rows="5" />
             </TableCell>
           </TableRow>
           <TableRow v-else-if="rows.length === 0">
-            <TableCell colspan="13" class="px-6 py-8 text-center text-muted-foreground">{{ t('admin.affiliatesUsers.empty') }}</TableCell>
+            <TableCell colspan="14" class="px-6 py-8 text-center text-muted-foreground">{{ t('admin.affiliatesUsers.empty') }}</TableCell>
           </TableRow>
           <TableRow v-for="item in rows" :key="item?.profile?.id || item?.id" class="hover:bg-muted/30">
             <TableCell class="px-6 py-4">
@@ -334,6 +450,11 @@ onMounted(() => {
                 {{ item?.profile?.code || item?.profile?.affiliate_code || '-' }}
               </span>
             </TableCell>
+            <TableCell class="min-w-[140px] px-6 py-4 text-xs">
+              <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-medium" :class="rateBadgeClass(item)">
+                {{ rateBadgeText(item) }}
+              </span>
+            </TableCell>
             <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ pickStatNumber(item?.stats, 'ClickCount', 'click_count') }}</TableCell>
             <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ pickStatNumber(item?.stats, 'ValidOrderCount', 'valid_order_count') }}</TableCell>
             <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ conversionRateText(item?.stats) }}</TableCell>
@@ -346,19 +467,30 @@ onMounted(() => {
               </span>
             </TableCell>
             <TableCell class="min-w-[140px] px-6 py-4 text-xs text-muted-foreground">{{ formatDate(item?.profile?.created_at || item?.created_at) }}</TableCell>
-            <TableCell class="min-w-[140px] px-6 py-4 text-right">
-              <Button
-                size="sm"
-                variant="outline"
-                :disabled="!canToggleStatus(item) || operatingProfileID === resolveProfileID(item)"
-                @click="toggleProfileStatus(item)"
-              >
-                {{
-                  resolveProfileStatus(item) === AFFILIATE_PROFILE_STATUS_ACTIVE
-                    ? t('admin.affiliatesUsers.actions.disable')
-                    : t('admin.affiliatesUsers.actions.enable')
-                }}
-              </Button>
+            <TableCell class="min-w-[180px] px-6 py-4 text-right">
+              <div class="inline-flex items-center justify-end gap-2">
+                <Button
+                  v-if="canEditRate"
+                  size="sm"
+                  variant="outline"
+                  :disabled="!canToggleStatus(item) || operatingProfileID === resolveProfileID(item)"
+                  @click="openEditRateModal(item)"
+                >
+                  {{ t('admin.affiliatesUsers.actions.editRate') }}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  :disabled="!canToggleStatus(item) || operatingProfileID === resolveProfileID(item)"
+                  @click="toggleProfileStatus(item)"
+                >
+                  {{
+                    resolveProfileStatus(item) === AFFILIATE_PROFILE_STATUS_ACTIVE
+                      ? t('admin.affiliatesUsers.actions.disable')
+                      : t('admin.affiliatesUsers.actions.enable')
+                  }}
+                </Button>
+              </div>
             </TableCell>
           </TableRow>
         </TableBody>
@@ -374,5 +506,14 @@ onMounted(() => {
         @change-page-size="changePageSize"
       />
     </div>
+
+    <AffiliateUserRateModal
+      v-model="rateModalOpen"
+      :mode="rateModalMode"
+      :target="rateModalTarget"
+      :batch-profile-ids="selectedIds"
+      :default-commission-rate="defaultCommissionRate"
+      @success="handleRateModalSuccess"
+    />
   </div>
 </template>

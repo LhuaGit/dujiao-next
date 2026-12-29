@@ -1,6 +1,7 @@
 package affiliatehttp
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	affiliateapp "github.com/dujiao-next/internal/modules/affiliate/application"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
+	"github.com/dujiao-next/internal/shared/money"
 
 	"github.com/gin-gonic/gin"
 )
@@ -21,6 +23,9 @@ type AdminService interface {
 	ListAdminWithdraws(filter affiliateapp.AdminWithdrawListFilter) ([]affiliatedomain.WithdrawRequest, int64, error)
 	UpdateAffiliateProfileStatus(profileID uint, status string) (*affiliatedomain.Profile, error)
 	BatchUpdateAffiliateProfileStatus(profileIDs []uint, status string) (int64, error)
+	UpdateAffiliateProfileCommissionRate(profileID uint, rate *money.Amount) (*affiliatedomain.Profile, error)
+	BatchUpdateAffiliateProfileCommissionRate(profileIDs []uint, rate *money.Amount) (int64, error)
+	SetUserAffiliateCommissionRate(userID uint, rate *money.Amount) (*affiliatedomain.Profile, error)
 	ReviewWithdraw(adminID, withdrawID uint, action, reason string) (*affiliatedomain.WithdrawRequest, error)
 }
 
@@ -31,6 +36,20 @@ type profileStatusRequest struct {
 type batchProfileStatusRequest struct {
 	ProfileIDs []uint `json:"profile_ids" binding:"required"`
 	Status     string `json:"status" binding:"required"`
+}
+
+type profileCommissionRateRequest struct {
+	CommissionRatePercent json.RawMessage `json:"commission_rate_percent"`
+}
+
+type batchProfileCommissionRateRequest struct {
+	ProfileIDs            []uint          `json:"profile_ids" binding:"required"`
+	CommissionRatePercent json.RawMessage `json:"commission_rate_percent"`
+}
+
+type upsertUserCommissionRateRequest struct {
+	UserID                uint            `json:"user_id" binding:"required"`
+	CommissionRatePercent json.RawMessage `json:"commission_rate_percent"`
 }
 
 type reviewWithdrawRequest struct {
@@ -53,14 +72,20 @@ func NewAdminHandler(svc AdminService) *AdminHandler {
 func (h *AdminHandler) ListAffiliateUsers(c *gin.Context) {
 	page, pageSize := ginutil.ParsePagination(c)
 	userID, _ := ginutil.ParseQueryUint(c.Query("user_id"), false)
+	hasCustomRate, err := ginutil.ParseQueryBoolPtr(c, "has_custom_rate")
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
 
 	rows, total, err := h.svc.ListAdminUsers(affiliateapp.AdminProfileListFilter{
-		Page:     page,
-		PageSize: pageSize,
-		UserID:   userID,
-		Status:   strings.TrimSpace(c.Query("status")),
-		Code:     strings.TrimSpace(c.Query("code")),
-		Keyword:  strings.TrimSpace(c.Query("keyword")),
+		Page:          page,
+		PageSize:      pageSize,
+		UserID:        userID,
+		Status:        strings.TrimSpace(c.Query("status")),
+		Code:          strings.TrimSpace(c.Query("code")),
+		Keyword:       strings.TrimSpace(c.Query("keyword")),
+		HasCustomRate: hasCustomRate,
 	})
 	if err != nil {
 		ginutil.RespondError(c, response.CodeInternal, "error.user_fetch_failed", err)
@@ -159,6 +184,131 @@ func (h *AdminHandler) BatchUpdateAffiliateUserStatus(c *gin.Context) {
 		return
 	}
 	response.Success(c, gin.H{"updated": updated})
+}
+
+// UpdateAffiliateUserCommissionRate 管理端更新单个返利用户的独立返佣比例（传 null 恢复默认规则）
+func (h *AdminHandler) UpdateAffiliateUserCommissionRate(c *gin.Context) {
+	id, err := ginutil.ParseParamUint(c, "id")
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+
+	var req profileCommissionRateRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	rate, provided, err := parseCommissionRateField(req.CommissionRatePercent)
+	if !provided {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.affiliate_commission_rate_invalid", nil)
+		return
+	}
+
+	row, err := h.svc.UpdateAffiliateProfileCommissionRate(id, rate)
+	if err != nil {
+		switch {
+		case errors.Is(err, affiliateapp.ErrNotFound):
+			ginutil.RespondError(c, response.CodeNotFound, "error.bad_request", nil)
+		case errors.Is(err, affiliateapp.ErrCommissionRateInvalid):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.affiliate_commission_rate_invalid", nil)
+		default:
+			ginutil.RespondError(c, response.CodeInternal, "error.save_failed", err)
+		}
+		return
+	}
+	response.Success(c, row)
+}
+
+// BatchUpdateAffiliateUserCommissionRate 管理端批量更新返利用户的独立返佣比例（传 null 批量恢复默认规则）
+func (h *AdminHandler) BatchUpdateAffiliateUserCommissionRate(c *gin.Context) {
+	var req batchProfileCommissionRateRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	if len(req.ProfileIDs) == 0 {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	rate, provided, err := parseCommissionRateField(req.CommissionRatePercent)
+	if !provided {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.affiliate_commission_rate_invalid", nil)
+		return
+	}
+
+	updated, err := h.svc.BatchUpdateAffiliateProfileCommissionRate(req.ProfileIDs, rate)
+	if err != nil {
+		switch {
+		case errors.Is(err, affiliateapp.ErrCommissionRateInvalid):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.affiliate_commission_rate_invalid", nil)
+		default:
+			ginutil.RespondError(c, response.CodeInternal, "error.save_failed", err)
+		}
+		return
+	}
+	response.Success(c, gin.H{"updated": updated})
+}
+
+// UpsertAffiliateUserCommissionRate 管理端按用户 ID 设置独立返佣比例（未开通推广返利时自动开通）
+func (h *AdminHandler) UpsertAffiliateUserCommissionRate(c *gin.Context) {
+	var req upsertUserCommissionRateRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	if req.UserID == 0 {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	rate, provided, err := parseCommissionRateField(req.CommissionRatePercent)
+	if !provided {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.affiliate_commission_rate_invalid", nil)
+		return
+	}
+
+	row, err := h.svc.SetUserAffiliateCommissionRate(req.UserID, rate)
+	if err != nil {
+		switch {
+		case errors.Is(err, affiliateapp.ErrNotFound):
+			ginutil.RespondError(c, response.CodeNotFound, "error.user_not_found", nil)
+		case errors.Is(err, affiliateapp.ErrUserDisabled):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.user_disabled", nil)
+		case errors.Is(err, affiliateapp.ErrCommissionRateInvalid):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.affiliate_commission_rate_invalid", nil)
+		default:
+			ginutil.RespondError(c, response.CodeInternal, "error.save_failed", err)
+		}
+		return
+	}
+	response.Success(c, row)
+}
+
+func parseCommissionRateField(raw json.RawMessage) (rate *money.Amount, provided bool, err error) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" {
+		return nil, false, nil
+	}
+	if trimmed == "null" {
+		return nil, true, nil
+	}
+	var amount money.Amount
+	if err := json.Unmarshal(raw, &amount); err != nil {
+		return nil, true, err
+	}
+	return &amount, true, nil
 }
 
 // RejectAffiliateWithdraw 拒绝提现申请
