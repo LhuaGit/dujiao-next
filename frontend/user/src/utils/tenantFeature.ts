@@ -8,12 +8,23 @@
 /** 当前站点是否提供推广返利能力。 */
 export const isAffiliateAvailableOnSite = (isResellerTenant: boolean): boolean => !isResellerTenant
 
+/** 暂不对用户展示的个人中心侧栏入口。 */
+export const HIDDEN_PERSONAL_SECTIONS: ReadonlySet<string> = new Set([
+  'reseller',
+  'giftCard',
+  'api',
+])
+
+/** 判断个人中心入口是否已隐藏。 */
+export const isPersonalSectionHidden = (key: string): boolean => HIDDEN_PERSONAL_SECTIONS.has(key)
+
 /** 按站点能力过滤个人中心侧栏入口。 */
 export function filterVisiblePersonalSections<T extends { key: string }>(
   items: T[],
   options: { isResellerTenant: boolean; canAccessResellerConsole: boolean },
 ): T[] {
   return items.filter((item) => {
+    if (isPersonalSectionHidden(item.key)) return false
     if (item.key === 'reseller') return options.canAccessResellerConsole
     if (item.key === 'affiliate') return isAffiliateAvailableOnSite(options.isResellerTenant)
     return true
