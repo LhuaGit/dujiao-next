@@ -179,6 +179,7 @@ func BuiltinRoleSeeds() []RoleSeed {
 				{Object: "/admin/sms/providers/:id/countries", Action: "GET"},
 				{Object: "/admin/sms/products/:product_id/binding", Action: "*"},
 				{Object: "/admin/sms/products/:product_id/sync-skus", Action: "POST"},
+				{Object: "/admin/sms/products/:product_id/sync-tiers", Action: "POST"},
 				{Object: "/admin/sms/sessions", Action: "GET"},
 				{Object: "/admin/sms/sessions/:id", Action: "GET"},
 				{Object: "/admin/sms/sessions/:id/poll", Action: "POST"},

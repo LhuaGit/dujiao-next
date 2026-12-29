@@ -318,3 +318,198 @@ func TestCancelMarksManualRefundOnly(t *testing.T) {
 		t.Fatalf("expected canceled + NeedsManualRefund=true, got %#v", view)
 	}
 }
+
+func TestSessionEnforcesPerSKUMaxUpstreamPrice(t *testing.T) {
+	db := openSMSTestDB(t)
+	providerStore := smsreceivegormstore.NewProviderStore(db)
+	bindingStore := smsreceivegormstore.NewBindingStore(db)
+	sessionStore := smsreceivegormstore.NewSessionStore(db)
+
+	provider := &smsreceivedomain.Provider{
+		Name: "HeroSMS", Preset: smsapi.PresetHeroSMS, Protocol: smsapi.ProtocolSMSActivate,
+		BaseURL: "https://hero-sms.com/stubs/handler_api.php", APIKey: "enc:key",
+		Status: constants.SMSProviderStatusActive, ExchangeRate: decimal.RequireFromString("7.2"),
+		PriceMarkupPercent: decimal.RequireFromString("200"), PriceRoundingMode: "ceil_tenth",
+	}
+	_ = providerStore.Create(provider)
+
+	// 全局 MaxPrice 设得较宽（0.50），SKU 毛利保底上限更严（0.2013），应以更严的 0.2013 为准
+	binding := &smsreceivedomain.ProductBinding{
+		ProductID: 30, ProviderID: provider.ID, ServiceCode: "dr",
+		CooldownSeconds: 120, TimeoutSeconds: 900, MaxSwitches: 2,
+		MaxPrice: "0.50",
+	}
+	_ = bindingStore.UpsertProductBinding(binding)
+	_ = bindingStore.UpsertSKUBindings([]smsreceivedomain.SKUBinding{{
+		ProductBindingID: binding.ID,
+		ProductID:        30,
+		LocalSKUID:       301,
+		TierKey:          constants.SMSTierKeyValue,
+		CountryCode:      "65",
+		CountryName:      "Peru",
+		CountryNameZH:    "秘鲁",
+		MaxUpstreamPrice: decimal.RequireFromString("0.2013"),
+		IsActive:         true,
+	}})
+
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	var seenMaxPrices []string
+	adapter := &stubSMSAdapter{
+		acquireFn: func(req smsapi.AcquireRequest) (*smsapi.Activation, error) {
+			seenMaxPrices = append(seenMaxPrices, req.MaxPrice)
+			return &smsapi.Activation{
+				Handle:      "h-" + req.CountryID,
+				Phone:       "+51999000111",
+				ServiceCode: req.ServiceCode,
+				CountryID:   req.CountryID,
+				Price:       "0.13",
+			}, nil
+		},
+		statusFn: func(string) (*smsapi.StatusResult, error) {
+			return &smsapi.StatusResult{State: smsapi.StatusWaitCode}, nil
+		},
+		cancelFn: func(string) error { return nil },
+	}
+
+	orderSnap := &smsreceivecontract.OrderSnapshot{
+		ID: 700, OrderNo: "DJ202612290003", UserID: 9, Status: constants.OrderStatusFulfilling,
+		Items: []smsreceivecontract.OrderItemSnapshot{{ID: 1, ProductID: 30, SKUID: 301, Quantity: 1, FulfillmentType: constants.FulfillmentTypeSMS}},
+	}
+	svc := NewSessionService(providerStore, bindingStore, sessionStore, &stubOrderReader{order: orderSnap}, &stubOrderLifecycle{}, &stubClientOpener{adapter: adapter})
+	svc.nowFn = func() time.Time { return now }
+
+	if err := svc.EnsureForOrder(orderSnap.ID); err != nil {
+		t.Fatalf("EnsureForOrder: %v", err)
+	}
+	sess, _ := sessionStore.GetByOrderID(orderSnap.ID)
+	now = now.Add(130 * time.Second)
+	if _, err := svc.SwitchNumberForUser(context.Background(), reseller.TenantContext{}, orderSnap.OrderNo, 9, sess.ID); err != nil {
+		t.Fatalf("SwitchNumberForUser: %v", err)
+	}
+
+	if len(seenMaxPrices) != 2 || seenMaxPrices[0] != "0.2013" || seenMaxPrices[1] != "0.2013" {
+		t.Fatalf("expected 0.2013 maxPrice on both acquire and switch, got %v", seenMaxPrices)
+	}
+}
+
+func TestSessionAutoFailoverCountryAtThreshold(t *testing.T) {
+	db := openSMSTestDB(t)
+	providerStore := smsreceivegormstore.NewProviderStore(db)
+	bindingStore := smsreceivegormstore.NewBindingStore(db)
+	sessionStore := smsreceivegormstore.NewSessionStore(db)
+
+	provider := &smsreceivedomain.Provider{
+		Name: "HeroSMS", Preset: smsapi.PresetHeroSMS, Protocol: smsapi.ProtocolSMSActivate,
+		BaseURL: "https://hero-sms.com/stubs/handler_api.php", APIKey: "enc:key",
+		Status: constants.SMSProviderStatusActive, ExchangeRate: decimal.RequireFromString("7.2"),
+		PriceMarkupPercent: decimal.RequireFromString("300"), PriceRoundingMode: "ceil_tenth",
+	}
+	_ = providerStore.Create(provider)
+
+	binding := &smsreceivedomain.ProductBinding{
+		ProductID:              40,
+		ProviderID:             provider.ID,
+		ServiceCode:            "dr",
+		PricingMode:            constants.SMSPricingModeDynamicTiers,
+		CooldownSeconds:        120,
+		TimeoutSeconds:         900,
+		MaxSwitches:            6,
+		SwitchCountryThreshold: 2,
+	}
+	_ = bindingStore.UpsertProductBinding(binding)
+
+	backupJSON := EncodeBackupCountries([]BackupCountryCandidate{
+		{CountryCode: "54", CountryName: "Mexico", CountryNameZH: "墨西哥"},
+		{CountryCode: "52", CountryName: "Thailand", CountryNameZH: "泰国"},
+		{CountryCode: "15", CountryName: "Poland", CountryNameZH: "波兰"},
+	})
+	_ = bindingStore.UpsertSKUBindings([]smsreceivedomain.SKUBinding{{
+		ProductBindingID:    binding.ID,
+		ProductID:           40,
+		LocalSKUID:          401,
+		TierKey:             constants.SMSTierKeyValue,
+		CountryCode:         "65",
+		CountryName:         "Peru",
+		CountryNameZH:       "秘鲁",
+		MaxUpstreamPrice:    decimal.RequireFromString("0.2638"),
+		BackupCountriesJSON: backupJSON,
+		IsActive:            true,
+	}})
+
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	var acquiredCountries []string
+	var acquiredMaxPrices []string
+	seq := 0
+	adapter := &stubSMSAdapter{
+		acquireFn: func(req smsapi.AcquireRequest) (*smsapi.Activation, error) {
+			seq++
+			// 模拟泰国(52)临时无号，应自动在本次换号中无缝回退到波兰(15)
+			if req.CountryID == "52" {
+				return nil, smsapi.ErrNoNumbers
+			}
+			acquiredCountries = append(acquiredCountries, req.CountryID)
+			acquiredMaxPrices = append(acquiredMaxPrices, req.MaxPrice)
+			return &smsapi.Activation{
+				Handle:      "h-" + req.CountryID + "-" + time.Now().Format("150405") + string(rune('0'+seq)),
+				Phone:       "+" + req.CountryID + "999000" + string(rune('0'+seq)),
+				ServiceCode: req.ServiceCode,
+				CountryID:   req.CountryID,
+				Price:       "0.13",
+			}, nil
+		},
+		statusFn: func(string) (*smsapi.StatusResult, error) {
+			return &smsapi.StatusResult{State: smsapi.StatusWaitCode}, nil
+		},
+		cancelFn: func(string) error { return nil },
+	}
+
+	orderSnap := &smsreceivecontract.OrderSnapshot{
+		ID: 800, OrderNo: "DJ202612290004", UserID: 10, Status: constants.OrderStatusFulfilling,
+		Items: []smsreceivecontract.OrderItemSnapshot{{ID: 1, ProductID: 40, SKUID: 401, Quantity: 1, FulfillmentType: constants.FulfillmentTypeSMS}},
+	}
+	svc := NewSessionService(providerStore, bindingStore, sessionStore, &stubOrderReader{order: orderSnap}, &stubOrderLifecycle{}, &stubClientOpener{adapter: adapter})
+	svc.nowFn = func() time.Time { return now }
+
+	// 初始取号 -> 秘鲁(65)
+	if err := svc.EnsureForOrder(orderSnap.ID); err != nil {
+		t.Fatalf("EnsureForOrder: %v", err)
+	}
+	sess, _ := sessionStore.GetByOrderID(orderSnap.ID)
+	if sess.MaxSwitches != 6 || sess.CountryCode != "65" {
+		t.Fatalf("expected MaxSwitches=6 and Peru(65), got max=%d country=%s", sess.MaxSwitches, sess.CountryCode)
+	}
+
+	// 连续换号 4 次：
+	// Switch #1: 仍秘鲁(65)（第 2 次尝试秘鲁）
+	// Switch #2: 达到阈值 2 -> 自动切墨西哥(54)
+	// Switch #3: 仍墨西哥(54)（第 2 次尝试墨西哥）
+	// Switch #4: 达到阈值 2 -> 尝试泰国(52) 返回 ErrNoNumbers -> 同次请求无缝切波兰(15)
+	for i := 0; i < 4; i++ {
+		now = now.Add(130 * time.Second)
+		view, err := svc.SwitchNumberForUser(context.Background(), reseller.TenantContext{}, orderSnap.OrderNo, 10, sess.ID)
+		if err != nil {
+			t.Fatalf("switch #%d failed: %v", i+1, err)
+		}
+		if view.SwitchCount != i+1 {
+			t.Fatalf("switch #%d expected switch_count=%d, got %d", i+1, i+1, view.SwitchCount)
+		}
+	}
+
+	expected := []string{"65", "65", "54", "54", "15"}
+	if len(acquiredCountries) != len(expected) {
+		t.Fatalf("expected countries %v, got %v", expected, acquiredCountries)
+	}
+	for i := range expected {
+		if acquiredCountries[i] != expected[i] {
+			t.Fatalf("attempt #%d expected country %s, got %s (full=%v)", i+1, expected[i], acquiredCountries[i], acquiredCountries)
+		}
+		if acquiredMaxPrices[i] != "0.2638" {
+			t.Fatalf("attempt #%d expected maxPrice 0.2638, got %s", i+1, acquiredMaxPrices[i])
+		}
+	}
+
+	finalSess, _ := sessionStore.GetByID(sess.ID)
+	if finalSess.CountryCode != "15" || finalSess.CountryNameZH != "波兰" {
+		t.Fatalf("expected final session country updated to Poland(15), got %s (%s)", finalSess.CountryCode, finalSess.CountryNameZH)
+	}
+}

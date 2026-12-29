@@ -42,6 +42,8 @@ const (
 	TaskBotNotify = constants.TaskBotNotify
 	// TaskTelegramBroadcast Telegram 群发任务
 	TaskTelegramBroadcast = constants.TaskTelegramBroadcast
+	// TaskSMSCatalogSync 接码动态档位周期同步任务
+	TaskSMSCatalogSync = constants.TaskSMSCatalogSync
 )
 
 // WalletRechargeRefundEmailPayload 钱包充值退款邮件载荷，退款流水用于定位本次退款金额与备注。
@@ -181,6 +183,11 @@ func NewUpstreamSyncStockTask() *asynq.Task {
 // NewProcurementSyncAcceptedTask 创建采购单定时巡检任务
 func NewProcurementSyncAcceptedTask() *asynq.Task {
 	return asynq.NewTask(TaskProcurementSyncAccepted, nil)
+}
+
+// NewSMSCatalogSyncTask 创建接码动态档位周期同步任务
+func NewSMSCatalogSyncTask() *asynq.Task {
+	return asynq.NewTask(TaskSMSCatalogSync, nil)
 }
 
 // ProcurementSubmitPayload 采购提交任务载荷

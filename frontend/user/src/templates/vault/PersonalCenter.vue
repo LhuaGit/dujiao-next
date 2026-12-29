@@ -196,6 +196,12 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5">
                   <Badge :variant="statusVariant(order.status)" class="rounded-full">{{ statusLabel(order.status) }}</Badge>
+                  <Button v-if="isSmsPanelEligible(order)" as-child size="sm" class="rounded-full font-semibold">
+                    <RouterLink :to="`/orders/${order.order_no}#sms-receive-panel`">
+                      <Smartphone class="h-3.5 w-3.5" />
+                      {{ t('orders.useSms') }}
+                    </RouterLink>
+                  </Button>
                   <Button as-child variant="outline" size="sm" class="rounded-full"><RouterLink :to="`/orders/${order.order_no}`">{{ t('orders.viewDetails') }}</RouterLink></Button>
                   <Button v-if="order.status === 'pending_payment'" as-child size="sm" class="rounded-full"><RouterLink :to="`/pay?order_no=${order.order_no}`">{{ t('orders.payNow') }}</RouterLink></Button>
                 </div>
@@ -227,10 +233,11 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Crown, ShoppingBag, ShieldCheck, Percent, BadgePercent } from 'lucide-vue-next'
+import { Crown, ShoppingBag, ShieldCheck, Percent, BadgePercent, Smartphone } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { getImageUrl } from '../../utils/image'
+import { isSmsPanelEligible } from '../../utils/smsOrder'
 import ProfilePanel from '../../views/personal/ProfilePanel.vue'
 import SecurityPanel from '../../views/personal/SecurityPanel.vue'
 import OrdersPanel from '../../views/personal/OrdersPanel.vue'

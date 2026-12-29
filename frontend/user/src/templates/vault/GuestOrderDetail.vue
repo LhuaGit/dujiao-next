@@ -48,6 +48,15 @@
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
           <Badge :variant="statusVariant(order.status)" class="rounded-full">{{ statusLabel(order.status) }}</Badge>
+          <Button
+            v-if="isSmsPanelEligible(order)"
+            size="sm"
+            class="rounded-full font-semibold"
+            @click="scrollToSmsPanel"
+          >
+            <Smartphone class="h-3.5 w-3.5" />
+            {{ order.status === 'delivered' || order.status === 'completed' ? t('orderDetail.viewSmsCode') : t('orderDetail.useSms') }}
+          </Button>
           <Button v-if="order.status === 'pending_payment'" as-child size="sm" class="rounded-full">
             <RouterLink :to="`/pay?guest=1&order_no=${order.order_no}`">{{ t('orders.payNow') }}</RouterLink>
           </Button>
@@ -74,13 +83,14 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { AlertCircle } from 'lucide-vue-next'
+import { AlertCircle, Smartphone } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import SmsReceivePanel from '../../components/order/SmsReceivePanel.vue'
 import VaultOrderBody from './components/VaultOrderBody.vue'
 import { useGuestOrderDetail } from '../../composables/useGuestOrderDetail'
+import { isSmsPanelEligible, scrollToSmsPanel } from '../../utils/smsOrder'
 
 const { t } = useI18n()
 

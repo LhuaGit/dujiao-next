@@ -54,10 +54,19 @@
               <div class="text-lg font-bold text-foreground">{{ formatMoney(order.total_amount,
                 order.currency) }}</div>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
               <Badge :variant="statusVariant(order.status)" size="sm">
                 {{ statusLabel(order.status) }}
               </Badge>
+              <Button
+                v-if="isSmsPanelEligible(order)"
+                size="sm"
+                class="rounded-full font-semibold"
+                @click="scrollToSmsPanel"
+              >
+                <Smartphone class="mr-1.5 h-3.5 w-3.5" />
+                {{ order.status === 'delivered' || order.status === 'completed' ? t('orderDetail.viewSmsCode') : t('orderDetail.useSms') }}
+              </Button>
               <Button v-if="order.status === 'pending_payment'" as-child size="sm" class="rounded-full bg-foreground font-semibold text-background hover:bg-foreground/85">
                 <router-link :to="`/pay?guest=1&order_no=${order.order_no}`">{{ t('orders.payNow') }}</router-link>
               </Button>
@@ -205,6 +214,16 @@
                       <div class="prose prose-sm max-w-none dark:prose-invert text-muted-foreground break-words [&_img]:max-h-80 [&_img]:w-auto" v-html="block.html"></div>
                     </div>
                   </div>
+                </div>
+                <div
+                  v-else-if="orderHasSmsItems(child) && isSmsPanelEligible(order)"
+                  class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs text-muted-foreground"
+                >
+                  <span>{{ t('orderDetail.childFulfillmentSmsHint') }}</span>
+                  <Button size="sm" variant="outline" class="h-7 rounded-full px-3 text-xs font-semibold" @click="scrollToSmsPanel">
+                    <Smartphone class="mr-1 h-3 w-3" />
+                    {{ t('orderDetail.goToSmsConsole') }}
+                  </Button>
                 </div>
                 <div v-else class="text-sm text-muted-foreground">{{ t('orderDetail.childFulfillmentEmpty') }}</div>
               </div>
@@ -419,7 +438,7 @@
 </template>
 
 <script setup lang="ts">
-import { Copy, Check, Download, Info, Image as ImageIcon } from 'lucide-vue-next'
+import { Copy, Check, Download, Info, Image as ImageIcon, Smartphone } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -428,6 +447,7 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import SmsReceivePanel from '../components/order/SmsReceivePanel.vue'
 import { useGuestOrderDetail } from '../composables/useGuestOrderDetail'
+import { isSmsPanelEligible, orderHasSmsItems, scrollToSmsPanel } from '../utils/smsOrder'
 
 const { t } = useI18n()
 

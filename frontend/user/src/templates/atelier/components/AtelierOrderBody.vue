@@ -159,6 +159,16 @@
                 </div>
               </div>
             </div>
+            <div
+              v-else-if="orderHasSmsItems(child) && isSmsPanelEligible(order)"
+              class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs text-muted-foreground"
+            >
+              <span>{{ t('orderDetail.childFulfillmentSmsHint') }}</span>
+              <Button size="sm" variant="outline" class="h-7 rounded-[8px] px-3 text-xs font-semibold" @click="scrollToSmsPanel">
+                <Smartphone class="mr-1 h-3 w-3" />
+                {{ t('orderDetail.goToSmsConsole') }}
+              </Button>
+            </div>
             <div v-else class="text-xs text-muted-foreground">{{ t('orderDetail.childFulfillmentEmpty') }}</div>
           </div>
         </div>
@@ -401,11 +411,12 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Check, Copy, Download, Info } from 'lucide-vue-next'
+import { Check, Copy, Download, Info, Smartphone } from 'lucide-vue-next'
 import { Badge, type BadgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import SmartImage from '../../../components/SmartImage.vue'
+import { isSmsPanelEligible, orderHasSmsItems, scrollToSmsPanel } from '../../../utils/smsOrder'
 
 withDefaults(defineProps<{
   order: any

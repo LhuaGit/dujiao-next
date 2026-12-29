@@ -48,6 +48,12 @@ const (
 	SMSAttemptStatusCanceled  = "canceled"
 	SMSAttemptStatusExpired   = "expired"
 	SMSAttemptStatusFailed    = "failed"
+
+	SMSPricingModeManual       = "manual"
+	SMSPricingModeDynamicTiers = "dynamic_tiers"
+
+	SMSTierKeyValue   = "value"
+	SMSTierKeyQuality = "quality"
 )
 
 // 支付状态常量
@@ -422,6 +428,7 @@ const (
 	TaskDownstreamCallback          = "downstream:callback"
 	TaskBotNotify                   = "bot:notify"
 	TaskTelegramBroadcast           = "telegram:broadcast"
+	TaskSMSCatalogSync              = "sms:sync_catalog"
 )
 
 // Telegram Bot 群发常量

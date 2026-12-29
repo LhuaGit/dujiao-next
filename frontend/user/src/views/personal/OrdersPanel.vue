@@ -121,6 +121,12 @@
               <Badge :variant="statusVariant(order.status)" size="sm">
                 {{ statusLabel(order.status) }}
               </Badge>
+              <Button v-if="isSmsPanelEligible(order)" as-child size="sm" class="font-semibold">
+                <router-link :to="`/orders/${order.order_no}#sms-receive-panel`">
+                  <Smartphone class="mr-1.5 h-3.5 w-3.5" />
+                  {{ t('orders.useSms') }}
+                </router-link>
+              </Button>
               <Button as-child variant="outline" size="sm">
                 <router-link :to="`/orders/${order.order_no}`">{{ t('orders.viewDetails') }}</router-link>
               </Button>
@@ -243,10 +249,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ShoppingBag, Layers, Clock, CheckCircle2, Wallet } from 'lucide-vue-next'
+import { ShoppingBag, Layers, Clock, CheckCircle2, Wallet, Smartphone } from 'lucide-vue-next'
 import { userOrderAPI } from '../../api'
 import { walletAPI } from '../../api/wallet'
 import { orderStatusVariant, orderStatusLabel, type BadgeTone } from '../../utils/status'
+import { isSmsPanelEligible } from '../../utils/smsOrder'
 import { debounceAsync } from '../../utils/debounce'
 import { amountToCents } from '../../utils/money'
 import { Badge } from '@/components/ui/badge'

@@ -115,6 +115,16 @@ func registerPeriodicTasks(scheduler *asynq.Scheduler, consumer *jobconsumer.Con
 			logger.Infow("scheduler_register_procurement_sync_accepted_ok", "entry_id", entryID)
 		}
 	}
+	if consumer.SMSBindingService != nil {
+		// 每 5 分钟巡检一次，仅对达到各自 SyncIntervalMinutes（默认 30 分钟）的动态两档接码商品触发同步。
+		task := queue.NewSMSCatalogSyncTask()
+		entryID, err := scheduler.Register("@every 5m", task, asynq.Queue(queue.DefaultQueue))
+		if err != nil {
+			logger.Warnw("scheduler_register_sms_catalog_sync_failed", "error", err)
+		} else {
+			logger.Infow("scheduler_register_sms_catalog_sync_ok", "entry_id", entryID)
+		}
+	}
 }
 
 // Name 服务名称

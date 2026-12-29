@@ -192,6 +192,18 @@ type StatusResult struct {
 	RawText string
 }
 
+// DeliverabilityStat 表示某国家在指定服务与统计窗口下的接码成功率（0~100 百分比）。
+type DeliverabilityStat struct {
+	CountryID   string  `json:"country_id"`
+	SuccessRate float64 `json:"success_rate"`
+}
+
+// DeliverabilityQuerier 为可选扩展能力接口：查询上游按国家的接码成功率统计（如 HeroSMS v1 REST）。
+// 未实现该能力的上游协议无需改动，上层动态选品引擎会自动回落到价格与库存维度。
+type DeliverabilityQuerier interface {
+	GetDeliverability(ctx context.Context, serviceCode string, intervalHours int, successCount string) ([]DeliverabilityStat, error)
+}
+
 // Adapter 统一的接码上游协议抽象接口。
 // sms-activate 与未来接入的 nexsms 均实现此接口，上层业务与协议细节完全解耦。
 type Adapter interface {

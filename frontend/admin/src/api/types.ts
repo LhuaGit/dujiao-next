@@ -1299,6 +1299,8 @@ export interface AdminSMSCountryOffer {
   total_count: number
   local_price: string
   local_cost: string
+  deliverability_rate?: number
+  value_score?: number
   provider_ids?: string
 }
 
@@ -1307,11 +1309,15 @@ export interface AdminSMSSKUBinding {
   product_binding_id: number
   product_id: number
   local_sku_id: number
+  tier_key?: string
   country_code: string
   country_name: string
   country_name_zh: string
   upstream_price: string
   upstream_stock: number
+  deliverability_rate?: string | number
+  max_upstream_price?: string
+  backup_countries_json?: string
   provider_ids: string
   is_active: boolean
   last_synced_at?: string | null
@@ -1322,11 +1328,21 @@ export interface AdminSMSProductBinding {
   product_id: number
   provider_id: number
   service_code: string
+  pricing_mode?: string
+  auto_sync_enabled?: boolean
+  sync_interval_minutes?: number
+  price_markup_percent?: string | number | null
+  min_sell_price?: string | number
+  min_margin_percent?: string | number
+  min_success_rate?: string | number
+  min_stock?: number
   cooldown_seconds: number
   timeout_seconds: number
   max_switches: number
+  switch_country_threshold?: number
   min_price: string
   max_price: string
+  last_synced_at?: string | null
   provider?: AdminSMSProvider
   sku_bindings?: AdminSMSSKUBinding[]
 }

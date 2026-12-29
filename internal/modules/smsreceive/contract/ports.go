@@ -21,7 +21,9 @@ type ProviderStore interface {
 // BindingStore 商品/SKU 国家映射仓储端口。
 type BindingStore interface {
 	GetProductBinding(productID uint) (*domain.ProductBinding, error)
+	ListAutoSyncProductBindings() ([]domain.ProductBinding, error)
 	UpsertProductBinding(binding *domain.ProductBinding) error
+	UpdateProductBindingLastSynced(id uint, syncedAt time.Time) error
 	CountProductBindingsByProvider(providerID uint) (int64, error)
 	ListSKUBindingsByProduct(productID uint) ([]domain.SKUBinding, error)
 	GetSKUBindingByLocalSKU(localSKUID uint) (*domain.SKUBinding, error)

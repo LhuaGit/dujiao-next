@@ -22,7 +22,10 @@ type SMSActivateAdapter struct {
 	httpClient *http.Client
 }
 
-var _ Adapter = (*SMSActivateAdapter)(nil)
+var (
+	_ Adapter               = (*SMSActivateAdapter)(nil)
+	_ DeliverabilityQuerier = (*SMSActivateAdapter)(nil)
+)
 
 // NewSMSActivateAdapter 构造 SMS-Activate 兼容协议客户端。
 func NewSMSActivateAdapter(cfg Config) *SMSActivateAdapter {
@@ -404,6 +407,164 @@ func (a *SMSActivateAdapter) RequestAdditional(ctx context.Context, handle strin
 	return fmt.Errorf("request additional code failed: %s", truncateBody(body))
 }
 
+// GetDeliverability 查询上游按国家的接码成功率统计（兼容 HeroSMS REST v1 /api/v1/stats/deliverability）。
+// 若上游不支持该 REST 端点（返回 404/405/501 或非 JSON 页面），返回 nil, nil 由上层平滑降级。
+func (a *SMSActivateAdapter) GetDeliverability(ctx context.Context, serviceCode string, intervalHours int, successCount string) ([]DeliverabilityStat, error) {
+	serviceCode = strings.TrimSpace(serviceCode)
+	if serviceCode == "" {
+		return nil, nil
+	}
+	if intervalHours != 12 && intervalHours != 24 {
+		intervalHours = 24
+	}
+	explicitBucket := strings.ToLower(strings.TrimSpace(successCount))
+	bucket := explicitBucket
+	switch bucket {
+	case "very_high", "high", "medium", "low":
+	default:
+		bucket = "medium"
+	}
+
+	stats, supported, err := a.fetchDeliverabilityOnce(ctx, serviceCode, intervalHours, bucket)
+	if err != nil || !supported {
+		return nil, err
+	}
+	// 默认中等样本档位无结果时，针对冷门服务自动放宽到 low 样本档位再试一次。
+	if len(stats) == 0 && explicitBucket == "" && bucket != "low" {
+		stats, _, err = a.fetchDeliverabilityOnce(ctx, serviceCode, intervalHours, "low")
+		if err != nil {
+			return nil, err
+		}
+	}
+	return stats, nil
+}
+
+func (a *SMSActivateAdapter) fetchDeliverabilityOnce(ctx context.Context, serviceCode string, intervalHours int, successCount string) ([]DeliverabilityStat, bool, error) {
+	parsed, err := url.Parse(a.baseURL)
+	if err != nil || strings.TrimSpace(parsed.Scheme) == "" || strings.TrimSpace(parsed.Host) == "" {
+		return nil, false, nil
+	}
+	endpoint := &url.URL{
+		Scheme: parsed.Scheme,
+		Host:   parsed.Host,
+		Path:   "/api/v1/stats/deliverability",
+	}
+	q := url.Values{}
+	q.Add("services[]", serviceCode)
+	q.Set("interval", strconv.Itoa(intervalHours))
+	q.Set("successCount", successCount)
+	endpoint.RawQuery = q.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	if err != nil {
+		return nil, false, fmt.Errorf("build deliverability request: %w", err)
+	}
+	req.Header.Set("Accept", "application/json")
+	if a.apiKey != "" {
+		req.Header.Set("Authorization", "ApiKey "+a.apiKey)
+	}
+
+	resp, err := a.httpClient.Do(req)
+	if err != nil {
+		return nil, false, fmt.Errorf("deliverability request failed: %s", a.redactError(err))
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
+	if err != nil {
+		return nil, false, fmt.Errorf("read deliverability response failed: %s", a.redactError(err))
+	}
+	body := strings.TrimSpace(string(bodyBytes))
+
+	// 非 HeroSMS 的普通 SMS-Activate 站点通常不提供 /api/v1/stats/deliverability，直接视为不支持并平滑降级。
+	if resp.StatusCode == http.StatusNotFound ||
+		resp.StatusCode == http.StatusMethodNotAllowed ||
+		resp.StatusCode == http.StatusNotImplemented {
+		return nil, false, nil
+	}
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return nil, false, fmt.Errorf("%w: http %d %s", ErrInvalidCredentials, resp.StatusCode, a.redactText(truncateBody(body)))
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, false, fmt.Errorf("deliverability http %d: %s", resp.StatusCode, a.redactText(truncateBody(body)))
+	}
+	if !strings.HasPrefix(body, "{") {
+		return nil, false, nil
+	}
+
+	var payload struct {
+		Data map[string][]map[string]interface{} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(body), &payload); err != nil {
+		return nil, false, fmt.Errorf("decode deliverability json: %w", err)
+	}
+	if len(payload.Data) == 0 {
+		return []DeliverabilityStat{}, true, nil
+	}
+
+	rows, exists := payload.Data[serviceCode]
+	if !exists {
+		for k, v := range payload.Data {
+			if strings.EqualFold(strings.TrimSpace(k), serviceCode) {
+				rows = v
+				break
+			}
+		}
+	}
+
+	stats := make([]DeliverabilityStat, 0, len(rows))
+	for _, row := range rows {
+		countryID := firstNonEmptyString(
+			stringifyValue(row["country"]),
+			stringifyValue(row["country_id"]),
+			stringifyValue(row["countryId"]),
+		)
+		if countryID == "" || countryID == "0" {
+			continue
+		}
+		rate, ok := extractFloatField(row, "successRate", "success_rate", "rate")
+		if !ok || rate < 0 {
+			continue
+		}
+		if rate > 100 {
+			rate = 100
+		}
+		stats = append(stats, DeliverabilityStat{
+			CountryID:   countryID,
+			SuccessRate: rate,
+		})
+	}
+	sort.Slice(stats, func(i, j int) bool {
+		if stats[i].SuccessRate != stats[j].SuccessRate {
+			return stats[i].SuccessRate > stats[j].SuccessRate
+		}
+		return stats[i].CountryID < stats[j].CountryID
+	})
+	return stats, true, nil
+}
+
+func extractFloatField(m map[string]interface{}, keys ...string) (float64, bool) {
+	for _, k := range keys {
+		raw, exists := m[k]
+		if !exists || raw == nil {
+			continue
+		}
+		switch v := raw.(type) {
+		case float64:
+			return v, true
+		case int:
+			return float64(v), true
+		case int64:
+			return float64(v), true
+		case string:
+			if parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
+				return parsed, true
+			}
+		}
+	}
+	return 0, false
+}
+
 func parseGetNumberV2JSON(body, serviceCode, countryID string) (*Activation, error) {
 	var data map[string]interface{}
 	if err := json.Unmarshal([]byte(body), &data); err != nil {
@@ -564,7 +725,9 @@ func classifySMSActivateToken(body string) error {
 		return fmt.Errorf("%w: %s", ErrNoNumbers, truncateBody(body))
 	case strings.Contains(upper, "EARLY_CANCEL_DENIED"):
 		return fmt.Errorf("%w: %s", ErrEarlyCancelDenied, truncateBody(body))
-	case strings.Contains(upper, "NO_ACTIVATION"):
+	case strings.Contains(upper, "OTP_RECEIVED"), strings.Contains(upper, "ALREADY_RECEIVED"), strings.Contains(upper, "CANCEL_DENIED"):
+		return fmt.Errorf("%w: %s", ErrCancelRefused, truncateBody(body))
+	case strings.Contains(upper, "NO_ACTIVATION"), strings.Contains(upper, "NOT_FOUND"):
 		return fmt.Errorf("%w: %s", ErrActivationNotFound, truncateBody(body))
 	case strings.HasPrefix(upper, "ERROR"), strings.HasPrefix(upper, "BAD_"):
 		return fmt.Errorf("sms provider error: %s", truncateBody(body))

@@ -30,11 +30,12 @@ type AdminProviderPort interface {
 	FetchCountryOffers(ctx context.Context, providerID uint, serviceCode string) ([]smsreceivecontract.CountryOfferView, error)
 }
 
-// AdminBindingPort 后台商品接码与国家 SKU 同步端口。
+// AdminBindingPort 后台商品接码与国家/动态档位 SKU 同步端口。
 type AdminBindingPort interface {
 	GetByProductID(productID uint) (*smsreceivedomain.ProductBinding, error)
 	UpsertProductBinding(input smsreceiveapp.UpsertBindingInput) (*smsreceivedomain.ProductBinding, error)
 	SyncCountrySKUs(input smsreceiveapp.SyncCountriesInput) ([]smsreceivecontract.SyncedSKUResult, error)
+	SyncDynamicTiers(ctx context.Context, productID uint) ([]smsreceivecontract.SyncedSKUResult, error)
 }
 
 // AdminSessionPort 后台接码会话监控与人工干预端口。
@@ -88,14 +89,49 @@ type updateProviderRequest struct {
 	PriceRoundingMode  *string  `json:"price_rounding_mode"`
 }
 
+// optionalDecimal 兼容 JSON 字符串、数字、空字符串与 null 的可选十进制字段解析器。
+type optionalDecimal struct {
+	Set   bool
+	Value *decimal.Decimal
+}
+
+func (o *optionalDecimal) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	trimmed := strings.TrimSpace(string(b))
+	if trimmed == "" || trimmed == "null" || trimmed == `""` {
+		o.Value = nil
+		return nil
+	}
+	trimmed = strings.TrimSpace(strings.Trim(trimmed, `"`))
+	if trimmed == "" {
+		o.Value = nil
+		return nil
+	}
+	parsed, err := decimal.NewFromString(trimmed)
+	if err != nil {
+		return err
+	}
+	o.Value = &parsed
+	return nil
+}
+
 type upsertBindingRequest struct {
-	ProviderID      uint   `json:"provider_id" binding:"required"`
-	ServiceCode     string `json:"service_code" binding:"required"`
-	CooldownSeconds int    `json:"cooldown_seconds"`
-	TimeoutSeconds  int    `json:"timeout_seconds"`
-	MaxSwitches     int    `json:"max_switches"`
-	MinPrice        string `json:"min_price"`
-	MaxPrice        string `json:"max_price"`
+	ProviderID             uint            `json:"provider_id" binding:"required"`
+	ServiceCode            string          `json:"service_code" binding:"required"`
+	PricingMode            string          `json:"pricing_mode"`
+	AutoSyncEnabled        *bool           `json:"auto_sync_enabled"`
+	SyncIntervalMinutes    *int            `json:"sync_interval_minutes"`
+	PriceMarkupPercent     optionalDecimal `json:"price_markup_percent"`
+	MinSellPrice           optionalDecimal `json:"min_sell_price"`
+	MinMarginPercent       optionalDecimal `json:"min_margin_percent"`
+	MinSuccessRate         optionalDecimal `json:"min_success_rate"`
+	MinStock               *int            `json:"min_stock"`
+	CooldownSeconds        int             `json:"cooldown_seconds"`
+	TimeoutSeconds         int             `json:"timeout_seconds"`
+	MaxSwitches            int             `json:"max_switches"`
+	SwitchCountryThreshold *int            `json:"switch_country_threshold"`
+	MinPrice               string          `json:"min_price"`
+	MaxPrice               string          `json:"max_price"`
 }
 
 type syncCountryReqItem struct {
@@ -271,14 +307,23 @@ func (h *AdminHandler) UpsertProductBinding(c *gin.Context) {
 		return
 	}
 	binding, err := h.bindings.UpsertProductBinding(smsreceiveapp.UpsertBindingInput{
-		ProductID:       productID,
-		ProviderID:      req.ProviderID,
-		ServiceCode:     req.ServiceCode,
-		CooldownSeconds: req.CooldownSeconds,
-		TimeoutSeconds:  req.TimeoutSeconds,
-		MaxSwitches:     req.MaxSwitches,
-		MinPrice:        req.MinPrice,
-		MaxPrice:        req.MaxPrice,
+		ProductID:              productID,
+		ProviderID:             req.ProviderID,
+		ServiceCode:            req.ServiceCode,
+		PricingMode:            req.PricingMode,
+		AutoSyncEnabled:        req.AutoSyncEnabled,
+		SyncIntervalMinutes:    req.SyncIntervalMinutes,
+		PriceMarkupPercent:     req.PriceMarkupPercent.Value,
+		MinSellPrice:           req.MinSellPrice.Value,
+		MinMarginPercent:       req.MinMarginPercent.Value,
+		MinSuccessRate:         req.MinSuccessRate.Value,
+		MinStock:               req.MinStock,
+		CooldownSeconds:        req.CooldownSeconds,
+		TimeoutSeconds:         req.TimeoutSeconds,
+		MaxSwitches:            req.MaxSwitches,
+		SwitchCountryThreshold: req.SwitchCountryThreshold,
+		MinPrice:               req.MinPrice,
+		MaxPrice:               req.MaxPrice,
 	})
 	if err != nil {
 		respondSMSError(c, err, "error.sms_binding_save_failed")
@@ -322,6 +367,22 @@ func (h *AdminHandler) SyncProductCountrySKUs(c *gin.Context) {
 		ProductID: productID,
 		Countries: countries,
 	})
+	if err != nil {
+		respondSMSError(c, err, "error.sms_binding_save_failed")
+		return
+	}
+	response.Success(c, synced)
+}
+
+func (h *AdminHandler) SyncProductDynamicTiers(c *gin.Context) {
+	productID, err := ginutil.ParseParamUint(c, "product_id")
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
+	defer cancel()
+	synced, err := h.bindings.SyncDynamicTiers(ctx, productID)
 	if err != nil {
 		respondSMSError(c, err, "error.sms_binding_save_failed")
 		return

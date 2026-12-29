@@ -27,17 +27,19 @@ type SessionListFilter struct {
 	NeedsManualRefund *bool
 }
 
-// CountryOfferView 聚合上游国家列表与对应服务的价格/库存视图。
+// CountryOfferView 聚合上游国家列表与对应服务的价格/库存/成功率视图。
 type CountryOfferView struct {
-	CountryCode string `json:"country_code"`
-	CountryName string `json:"country_name"`
-	NameZH      string `json:"name_zh"`
-	Prefix      string `json:"prefix,omitempty"`
-	MinPrice    string `json:"min_price"`
-	TotalCount  int    `json:"total_count"`
-	LocalPrice  string `json:"local_price"`
-	LocalCost   string `json:"local_cost"`
-	ProviderIDs string `json:"provider_ids,omitempty"`
+	CountryCode        string  `json:"country_code"`
+	CountryName        string  `json:"country_name"`
+	NameZH             string  `json:"name_zh"`
+	Prefix             string  `json:"prefix,omitempty"`
+	MinPrice           string  `json:"min_price"`
+	TotalCount         int     `json:"total_count"`
+	LocalPrice         string  `json:"local_price"`
+	LocalCost          string  `json:"local_cost"`
+	DeliverabilityRate float64 `json:"deliverability_rate,omitempty"`
+	ValueScore         float64 `json:"value_score,omitempty"`
+	ProviderIDs        string  `json:"provider_ids,omitempty"`
 }
 
 // SyncCountryInput 管理员勾选待同步到商品 SKU 的国家条目。
@@ -52,19 +54,22 @@ type SyncCountryInput struct {
 	IsActive      *bool            `json:"is_active,omitempty"`
 }
 
-// SyncedSKUResult 同步国家到商品 SKU 后的回执。
+// SyncedSKUResult 同步国家或动态档位到商品 SKU 后的回执。
 type SyncedSKUResult struct {
-	LocalSKUID    uint
-	SKUCode       string
-	CountryCode   string
-	CountryName   string
-	CountryNameZH string
-	LocalPrice    money.Amount
-	LocalCost     money.Amount
-	UpstreamPrice money.Amount
-	UpstreamStock int
-	ProviderIDs   string
-	IsActive      bool
+	LocalSKUID         uint
+	SKUCode            string
+	TierKey            string
+	CountryCode        string
+	CountryName        string
+	CountryNameZH      string
+	LocalPrice         money.Amount
+	LocalCost          money.Amount
+	UpstreamPrice      money.Amount
+	UpstreamStock      int
+	DeliverabilityRate decimal.Decimal
+	MaxUpstreamPrice   decimal.Decimal
+	ProviderIDs        string
+	IsActive           bool
 }
 
 // OrderSnapshot 接码服务消费的订单最小快照。

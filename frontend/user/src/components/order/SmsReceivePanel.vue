@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Copy, RefreshCw, RotateCcw, Smartphone, XCircle } from 'lucide-vue-next'
+import { Check, Copy, MessageSquareText, RefreshCw, RotateCcw, Smartphone, XCircle } from 'lucide-vue-next'
 import { guestOrderAPI, userOrderAPI } from '../../api'
 import type { SMSSessionView } from '../../api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { copyText } from '../../utils/clipboard'
+import { isSmsPanelEligible } from '../../utils/smsOrder'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { toast } from '../../composables/useToast'
 
@@ -42,37 +43,15 @@ let tickTimer: ReturnType<typeof setInterval> | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let backgroundPolling = false
 
-const ELIGIBLE_ORDER_STATUSES = new Set([
-  'paid',
-  'fulfilling',
-  'partially_delivered',
-  'delivered',
-  'completed',
-])
+const shouldShowPanel = computed(() => isSmsPanelEligible(props.order))
 
-const hasSmsItems = computed(() => {
-  const order = props.order
-  if (!order) return false
-  const items = Array.isArray(order.items) ? order.items : []
-  if (items.some((item: any) => String(item?.fulfillment_type || '').trim() === 'sms')) {
+const hasActivePollingSessions = computed(() => {
+  if (sessions.value.some((s) => s.status === 'waiting_code' || s.status === 'pending' || s.status === 'switching')) {
     return true
   }
-  const children = Array.isArray(order.children) ? order.children : []
-  return children.some((child: any) =>
-    Array.isArray(child?.items) &&
-    child.items.some((item: any) => String(item?.fulfillment_type || '').trim() === 'sms'),
-  )
+  const orderStatus = String(props.order?.status || '').trim()
+  return sessions.value.length === 0 && (orderStatus === 'paid' || orderStatus === 'fulfilling')
 })
-
-const shouldShowPanel = computed(() => {
-  if (!props.order?.order_no) return false
-  if (!hasSmsItems.value) return false
-  return ELIGIBLE_ORDER_STATUSES.has(String(props.order.status || '').trim())
-})
-
-const hasActivePollingSessions = computed(() =>
-  sessions.value.some((s) => s.status === 'waiting_code' || s.status === 'pending' || s.status === 'switching'),
-)
 
 const extractErrorMessage = (err: any, fallback: string) => {
   const msg = err?.response?.data?.message || err?.message
@@ -169,8 +148,18 @@ const handleSwitch = async (session: SMSSessionView) => {
       : await userOrderAPI.switchSMSSession(props.order.order_no, session.id)
     const updated = res.data?.data as SMSSessionView | null
     if (updated) {
+      const prevCountry = session.country_code
       replaceSession(updated)
-      toast.success(t('smsReceive.messages.switchSuccess', { phone: updated.phone_number }))
+      if (prevCountry && updated.country_code && updated.country_code !== prevCountry) {
+        toast.success(
+          t('smsReceive.messages.switchCountrySuccess', {
+            country: countryDisplay(updated),
+            phone: updated.phone_number,
+          }),
+        )
+      } else {
+        toast.success(t('smsReceive.messages.switchSuccess', { phone: updated.phone_number }))
+      }
     }
   } catch (err: any) {
     toast.error(extractErrorMessage(err, t('smsReceive.errors.switchFailed')))
@@ -353,6 +342,11 @@ watch(
 onMounted(() => {
   if (shouldShowPanel.value) {
     startTimers()
+    if (typeof window !== 'undefined' && window.location.hash === '#sms-receive-panel') {
+      requestAnimationFrame(() => {
+        document.getElementById('sms-receive-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
+    }
   }
 })
 
@@ -364,12 +358,13 @@ onUnmounted(() => {
 <template>
   <section
     v-if="shouldShowPanel"
-    class="rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6"
+    id="sms-receive-panel"
+    class="scroll-mt-24 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm md:p-6"
   >
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
-        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Smartphone class="h-4.5 w-4.5" />
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <Smartphone class="h-5 w-5" />
         </div>
         <div>
           <h2 class="text-base font-bold text-foreground">{{ t('smsReceive.title') }}</h2>
@@ -387,6 +382,22 @@ onUnmounted(() => {
       </Button>
     </div>
 
+    <!-- 3-step concise flow strip -->
+    <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div class="rounded-xl border border-border/80 bg-secondary/40 px-3 py-2.5">
+        <div class="text-xs font-semibold text-foreground">{{ t('smsReceive.steps.step1Title') }}</div>
+        <div class="mt-0.5 text-[11px] text-muted-foreground">{{ t('smsReceive.steps.step1Desc') }}</div>
+      </div>
+      <div class="rounded-xl border border-border/80 bg-secondary/40 px-3 py-2.5">
+        <div class="text-xs font-semibold text-foreground">{{ t('smsReceive.steps.step2Title') }}</div>
+        <div class="mt-0.5 text-[11px] text-muted-foreground">{{ t('smsReceive.steps.step2Desc') }}</div>
+      </div>
+      <div class="rounded-xl border border-border/80 bg-secondary/40 px-3 py-2.5">
+        <div class="text-xs font-semibold text-foreground">{{ t('smsReceive.steps.step3Title') }}</div>
+        <div class="mt-0.5 text-[11px] text-muted-foreground">{{ t('smsReceive.steps.step3Desc') }}</div>
+      </div>
+    </div>
+
     <div v-if="loading && sessions.length === 0" class="rounded-xl bg-secondary/50 p-5 text-center text-sm text-muted-foreground">
       {{ t('smsReceive.loading') }}
     </div>
@@ -395,15 +406,16 @@ onUnmounted(() => {
       {{ loadError }}
     </div>
 
-    <div v-else-if="sessions.length === 0" class="rounded-xl bg-secondary/50 p-5 text-center text-sm text-muted-foreground">
-      {{ t('smsReceive.preparing') }}
+    <div v-else-if="sessions.length === 0" class="flex items-center justify-center gap-2 rounded-xl bg-secondary/50 p-5 text-sm text-muted-foreground">
+      <RefreshCw class="h-4 w-4 animate-spin text-primary" />
+      <span>{{ t('smsReceive.preparing') }}</span>
     </div>
 
     <div v-else class="space-y-4">
       <div
         v-for="session in sessions"
         :key="session.id"
-        class="rounded-xl border border-border bg-secondary/35 p-4 space-y-4"
+        class="rounded-xl border border-border bg-secondary/30 p-4 space-y-4"
       >
         <!-- Header: Country + Status + Expire Countdown -->
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -422,23 +434,60 @@ onUnmounted(() => {
         </div>
 
         <!-- Assigned Phone Number -->
-        <div class="flex flex-col gap-2 rounded-xl border border-border bg-background p-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div class="text-xs text-muted-foreground">{{ t('smsReceive.phoneLabel') }}</div>
-            <div class="mt-1 font-mono text-lg font-bold tracking-wide text-foreground">
-              {{ session.phone_number || t('smsReceive.acquiringPhone') }}
+        <div class="rounded-xl border border-border bg-background p-3.5 space-y-2">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div class="text-xs text-muted-foreground">{{ t('smsReceive.phoneLabel') }}</div>
+              <div class="mt-1 font-mono text-xl font-bold tracking-wide text-foreground">
+                {{ session.phone_number || t('smsReceive.acquiringPhone') }}
+              </div>
             </div>
+            <Button
+              v-if="session.phone_number"
+              size="sm"
+              variant="secondary"
+              @click="handleCopy(`phone-${session.id}`, session.phone_number)"
+            >
+              <Check v-if="copiedKey === `phone-${session.id}`" class="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+              <Copy v-else class="mr-1.5 h-3.5 w-3.5" />
+              {{ copiedKey === `phone-${session.id}` ? t('smsReceive.actions.copied') : t('smsReceive.actions.copyPhone') }}
+            </Button>
           </div>
-          <Button
-            v-if="session.phone_number"
-            size="sm"
-            variant="outline"
-            @click="handleCopy(`phone-${session.id}`, session.phone_number)"
-          >
-            <Check v-if="copiedKey === `phone-${session.id}`" class="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
-            <Copy v-else class="mr-1.5 h-3.5 w-3.5" />
-            {{ copiedKey === `phone-${session.id}` ? t('smsReceive.actions.copied') : t('smsReceive.actions.copyPhone') }}
-          </Button>
+          <p v-if="session.phone_number && session.status === 'waiting_code'" class="text-[11px] text-muted-foreground">
+            {{ t('smsReceive.phoneTip') }}
+          </p>
+        </div>
+
+        <!-- Verification Code Box (Waiting State) -->
+        <div
+          v-if="session.status === 'waiting_code'"
+          class="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3"
+        >
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-start gap-2.5">
+              <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                <MessageSquareText class="h-4 w-4" />
+              </div>
+              <div>
+                <div class="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-primary"></span>
+                  <span>{{ t('smsReceive.waitingCodeTitle') }}</span>
+                </div>
+                <p class="mt-0.5 text-xs text-muted-foreground">
+                  {{ t('smsReceive.waitingCodeDesc') }}
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              class="shrink-0 font-semibold"
+              :disabled="pollingId === session.id || switchingId === session.id || cancelingId === session.id"
+              @click="pollSession(session, true)"
+            >
+              <RefreshCw class="mr-1.5 h-3.5 w-3.5" :class="pollingId === session.id ? 'animate-spin' : ''" />
+              {{ pollingId === session.id ? t('smsReceive.actions.polling') : t('smsReceive.actions.pollNow') }}
+            </Button>
+          </div>
         </div>
 
         <!-- Received Verification Code -->
@@ -469,24 +518,16 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Waiting for SMS Controls -->
-        <div v-if="session.status === 'waiting_code'" class="space-y-3">
-          <div class="flex items-center gap-2 text-xs text-muted-foreground">
-            <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-primary"></span>
-            <span>{{ t('smsReceive.autoPollingHint') }}</span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2.5">
-            <Button
-              size="sm"
-              variant="outline"
-              :disabled="pollingId === session.id"
-              @click="pollSession(session, true)"
-            >
-              <RefreshCw class="mr-1.5 h-3.5 w-3.5" :class="pollingId === session.id ? 'animate-spin' : ''" />
-              {{ pollingId === session.id ? t('smsReceive.actions.polling') : t('smsReceive.actions.pollNow') }}
-            </Button>
-
+        <!-- Number Switch & Cancel Controls -->
+        <div
+          v-if="session.status === 'waiting_code'"
+          class="rounded-xl border border-border/80 bg-background/80 p-3.5 space-y-2.5"
+        >
+          <div class="text-xs font-semibold text-foreground">{{ t('smsReceive.switchGuideTitle') }}</div>
+          <p class="text-xs leading-relaxed text-muted-foreground">
+            {{ t('smsReceive.switchGuideDesc', { cooldown: session.cooldown_seconds, max: session.max_switches }) }}
+          </p>
+          <div class="flex flex-wrap items-center gap-2.5 pt-0.5">
             <Button
               size="sm"
               variant="outline"
@@ -527,10 +568,6 @@ onUnmounted(() => {
               </template>
             </Button>
           </div>
-
-          <p class="text-[11px] text-muted-foreground">
-            {{ t('smsReceive.conservativePolicyHint', { cooldown: session.cooldown_seconds, max: session.max_switches }) }}
-          </p>
         </div>
 
         <!-- Inactive / Expired / Canceled / Failed Notice -->

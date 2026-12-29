@@ -60,6 +60,15 @@
                 {{ statusLabel(order.status) }}
               </Badge>
               <Button
+                v-if="isSmsPanelEligible(order)"
+                size="sm"
+                class="rounded-[10px] bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90"
+                @click="scrollToSmsPanel"
+              >
+                <Smartphone class="mr-1.5 h-3.5 w-3.5" />
+                {{ order.status === 'delivered' || order.status === 'completed' ? t('orderDetail.viewSmsCode') : t('orderDetail.useSms') }}
+              </Button>
+              <Button
                 v-if="order.status === 'pending_payment'"
                 as-child
                 size="sm"
@@ -115,7 +124,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft } from 'lucide-vue-next'
+import { ChevronLeft, Smartphone } from 'lucide-vue-next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -123,6 +132,7 @@ import { Input } from '@/components/ui/input'
 import SmsReceivePanel from '../../components/order/SmsReceivePanel.vue'
 import AtelierOrderBody from './components/AtelierOrderBody.vue'
 import { useGuestOrderDetail } from '../../composables/useGuestOrderDetail'
+import { isSmsPanelEligible, scrollToSmsPanel } from '../../utils/smsOrder'
 
 const { t } = useI18n()
 

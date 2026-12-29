@@ -167,3 +167,125 @@ func TestNormalizePhoneAndExtractSMSCode(t *testing.T) {
 		t.Fatalf("ExtractSMSCode year skip failed: %s", got)
 	}
 }
+
+func TestSMSActivateAdapterHeroSMSErrorMapping(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch q.Get("action") {
+		case "getStatus":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"title":"NOT_FOUND"}`))
+		case "setStatus":
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"title":"OTP_RECEIVED"}`))
+		default:
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer server.Close()
+
+	adapter, err := NewAdapter(Config{
+		Protocol:   ProtocolSMSActivate,
+		BaseURL:    server.URL,
+		APIKey:     "secret-key",
+		HTTPClient: server.Client(),
+	})
+	if err != nil {
+		t.Fatalf("new adapter: %v", err)
+	}
+	ctx := context.Background()
+
+	if _, err := adapter.GetStatus(ctx, "missing-id"); !errors.Is(err, ErrActivationNotFound) {
+		t.Fatalf("expected ErrActivationNotFound for Hero-SMS NOT_FOUND, got %v", err)
+	}
+	if err := adapter.Cancel(ctx, "received-id"); !errors.Is(err, ErrCancelRefused) {
+		t.Fatalf("expected ErrCancelRefused for Hero-SMS OTP_RECEIVED, got %v", err)
+	}
+}
+
+func TestSMSActivateAdapterGetDeliverability(t *testing.T) {
+	t.Run("herosms_v1_success", func(t *testing.T) {
+		var seenAuth, seenPath, seenInterval, seenBucket string
+		var seenServices []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			seenAuth = r.Header.Get("Authorization")
+			seenPath = r.URL.Path
+			seenInterval = r.URL.Query().Get("interval")
+			seenBucket = r.URL.Query().Get("successCount")
+			seenServices = r.URL.Query()["services[]"]
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":{"dr":[{"country":65,"successRate":45.56},{"country":52,"successRate":54.25}]}}`))
+		}))
+		defer server.Close()
+
+		adapter := NewSMSActivateAdapter(Config{
+			Protocol:   ProtocolSMSActivate,
+			BaseURL:    server.URL + "/stubs/handler_api.php",
+			APIKey:     "hero-secret",
+			HTTPClient: server.Client(),
+		})
+		stats, err := adapter.GetDeliverability(context.Background(), "dr", 24, "")
+		if err != nil {
+			t.Fatalf("GetDeliverability error: %v", err)
+		}
+		if seenAuth != "ApiKey hero-secret" {
+			t.Fatalf("unexpected Authorization header: %q", seenAuth)
+		}
+		if seenPath != "/api/v1/stats/deliverability" {
+			t.Fatalf("unexpected path: %q", seenPath)
+		}
+		if seenInterval != "24" || seenBucket != "medium" || len(seenServices) != 1 || seenServices[0] != "dr" {
+			t.Fatalf("unexpected query params: interval=%q bucket=%q services=%v", seenInterval, seenBucket, seenServices)
+		}
+		if len(stats) != 2 || stats[0].CountryID != "52" || stats[0].SuccessRate != 54.25 || stats[1].CountryID != "65" {
+			t.Fatalf("unexpected sorted stats: %+v", stats)
+		}
+	})
+
+	t.Run("low_volume_fallback_to_low_bucket", func(t *testing.T) {
+		calls := 0
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("successCount") == "medium" {
+				_, _ = w.Write([]byte(`{"data":{"niche":[]}}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":{"niche":[{"country":12,"successRate":38.5}]}}`))
+		}))
+		defer server.Close()
+
+		adapter := NewSMSActivateAdapter(Config{
+			Protocol:   ProtocolSMSActivate,
+			BaseURL:    server.URL + "/stubs/handler_api.php",
+			APIKey:     "hero-secret",
+			HTTPClient: server.Client(),
+		})
+		stats, err := adapter.GetDeliverability(context.Background(), "niche", 24, "")
+		if err != nil {
+			t.Fatalf("GetDeliverability error: %v", err)
+		}
+		if calls != 2 || len(stats) != 1 || stats[0].CountryID != "12" {
+			t.Fatalf("expected 2 calls with low fallback, got calls=%d stats=%+v", calls, stats)
+		}
+	})
+
+	t.Run("unsupported_404_returns_nil_without_error", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte("Not Found"))
+		}))
+		defer server.Close()
+
+		adapter := NewSMSActivateAdapter(Config{
+			Protocol:   ProtocolSMSActivate,
+			BaseURL:    server.URL + "/stubs/handler_api.php",
+			APIKey:     "other-secret",
+			HTTPClient: server.Client(),
+		})
+		stats, err := adapter.GetDeliverability(context.Background(), "dr", 24, "medium")
+		if err != nil || stats != nil {
+			t.Fatalf("expected (nil, nil) on 404, got (%+v, %v)", stats, err)
+		}
+	})
+}

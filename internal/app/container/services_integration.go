@@ -102,7 +102,7 @@ func (c *Container) initIntegrationServices() {
 	})
 	smsClients := smsreceiveclientfactory.New(c.Config.App.SecretKey)
 	c.SMSProviderService = smsreceiveapp.NewProviderService(c.SMSProviderRepo, c.SMSBindingRepo, smsClients)
-	c.SMSBindingService = smsreceiveapp.NewBindingService(c.SMSProviderRepo, c.SMSBindingRepo, smsreceivegormstore.NewCatalogSync(gormdb.DB))
+	c.SMSBindingService = smsreceiveapp.NewBindingService(c.SMSProviderRepo, c.SMSBindingRepo, smsreceivegormstore.NewCatalogSync(gormdb.DB), smsClients)
 	c.SMSSessionService = smsreceiveapp.NewSessionService(
 		c.SMSProviderRepo,
 		c.SMSBindingRepo,

@@ -207,25 +207,39 @@ func (s *SessionService) acquireNumberWithFrom(
 	}
 
 	minPrice := ""
-	maxPrice := ""
+	bindingMaxPrice := ""
+	switchThreshold := 0
 	if binding != nil {
 		minPrice = binding.MinPrice
-		maxPrice = binding.MaxPrice
+		bindingMaxPrice = binding.MaxPrice
+		switchThreshold = binding.SwitchCountryThreshold
 	}
 	providerIDs := ""
+	skuMaxUpstream := decimal.Zero
+	var backups []BackupCountryCandidate
 	if skuBinding != nil {
 		providerIDs = skuBinding.ProviderIDs
+		skuMaxUpstream = skuBinding.MaxUpstreamPrice
+		if switchThreshold > 0 {
+			backups = ParseBackupCountries(skuBinding.BackupCountriesJSON)
+		}
+	}
+	maxPrice := ResolveEffectiveMaxPrice(bindingMaxPrice, skuMaxUpstream)
+
+	primaryTarget := BackupCountryCandidate{
+		CountryCode:   session.CountryCode,
+		CountryName:   session.CountryName,
+		CountryNameZH: session.CountryNameZH,
+		ProviderIDs:   providerIDs,
+	}
+	tryList := []BackupCountryCandidate{primaryTarget}
+	for _, b := range backups {
+		if b.CountryCode != "" && b.CountryCode != primaryTarget.CountryCode {
+			tryList = append(tryList, b)
+		}
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	act, err := adapter.AcquireNumber(callCtx, smsapi.AcquireRequest{
-		ServiceCode: session.ServiceCode,
-		CountryID:   session.CountryCode,
-		MinPrice:    minPrice,
-		MaxPrice:    maxPrice,
-		ProviderIDs: providerIDs,
-	})
+	act, chosenTarget, err := acquireWithFailover(ctx, adapter, session.ServiceCode, minPrice, maxPrice, tryList)
 	if err != nil {
 		_ = s.markAcquireFailed(session.ID, err.Error())
 		return s.sessions.GetByID(session.ID)
@@ -242,7 +256,7 @@ func (s *SessionService) acquireNumberWithFrom(
 		Sequence:      seq,
 		RemoteHandle:  act.Handle,
 		PhoneNumber:   act.Phone,
-		CountryCode:   session.CountryCode,
+		CountryCode:   chosenTarget.CountryCode,
 		UpstreamPrice: cost,
 		Status:        constants.SMSAttemptStatusActive,
 		AcquiredAt:    now,
@@ -255,6 +269,9 @@ func (s *SessionService) acquireNumberWithFrom(
 		[]string{constants.SMSSessionStatusSwitching},
 		constants.SMSSessionStatusWaitingCode,
 		map[string]interface{}{
+			"country_code":        chosenTarget.CountryCode,
+			"country_name":        chosenTarget.CountryName,
+			"country_name_zh":     chosenTarget.CountryNameZH,
 			"current_handle":      act.Handle,
 			"current_phone":       act.Phone,
 			"upstream_cost":       cost,
@@ -274,6 +291,49 @@ func (s *SessionService) acquireNumberWithFrom(
 	}
 	s.syncPendingFulfillment(updated, now)
 	return updated, nil
+}
+
+// acquireWithFailover 按排好序的国家队列依次取号（单次最多尝试 3 个不重复国家）：
+// 仅在收到 ErrNoNumbers（该国暂时无号）时平滑容灾至下一个备用国家；余额不足/鉴权失败等致命错误立即返回。
+func acquireWithFailover(
+	ctx context.Context,
+	adapter smsapi.Adapter,
+	serviceCode string,
+	minPrice string,
+	maxPrice string,
+	tryList []BackupCountryCandidate,
+) (*smsapi.Activation, BackupCountryCandidate, error) {
+	const maxCountryAttempts = 3
+	limit := len(tryList)
+	if limit > maxCountryAttempts {
+		limit = maxCountryAttempts
+	}
+	var lastErr error
+	var lastTarget BackupCountryCandidate
+	for i := 0; i < limit; i++ {
+		target := tryList[i]
+		lastTarget = target
+		callCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		act, err := adapter.AcquireNumber(callCtx, smsapi.AcquireRequest{
+			ServiceCode: serviceCode,
+			CountryID:   target.CountryCode,
+			MinPrice:    minPrice,
+			MaxPrice:    maxPrice,
+			ProviderIDs: target.ProviderIDs,
+		})
+		cancel()
+		if err == nil && act != nil {
+			return act, target, nil
+		}
+		lastErr = err
+		if !errors.Is(err, smsapi.ErrNoNumbers) {
+			break
+		}
+	}
+	if lastErr == nil {
+		lastErr = smsapi.ErrNoNumbers
+	}
+	return nil, lastTarget, lastErr
 }
 
 func (s *SessionService) markAcquireFailed(sessionID uint, errMsg string) error {
@@ -650,24 +710,55 @@ func (s *SessionService) switchNumberInternal(ctx context.Context, sess *smsrece
 		"closed_at": &closedAt,
 	})
 
-	// Step C: 购买同国家新号。
+	// Step C: 购买新号（达到同国失败阈值自动切换高成功率备用国家，同时严格执行毛利保护上限）。
 	binding, _ := s.bindings.GetProductBinding(sess.ProductID)
 	skuBinding, _ := s.bindings.GetSKUBindingByLocalSKU(sess.SKUID)
-	req := smsapi.AcquireRequest{
-		ServiceCode: sess.ServiceCode,
-		CountryID:   sess.CountryCode,
-	}
-	if binding != nil {
-		req.MinPrice = binding.MinPrice
-		req.MaxPrice = binding.MaxPrice
-	}
-	if skuBinding != nil {
-		req.ProviderIDs = skuBinding.ProviderIDs
-	}
 
-	acqCtx, cancelAcq := context.WithTimeout(ctx, 20*time.Second)
-	act, acqErr := adapter.AcquireNumber(acqCtx, req)
-	cancelAcq()
+	minPrice := ""
+	bindingMaxPrice := ""
+	switchThreshold := 0
+	if binding != nil {
+		minPrice = binding.MinPrice
+		bindingMaxPrice = binding.MaxPrice
+		switchThreshold = binding.SwitchCountryThreshold
+	}
+	currentProviderIDs := ""
+	skuMaxUpstream := decimal.Zero
+	var backups []BackupCountryCandidate
+	if skuBinding != nil {
+		if strings.TrimSpace(skuBinding.CountryCode) == strings.TrimSpace(sess.CountryCode) {
+			currentProviderIDs = skuBinding.ProviderIDs
+		}
+		skuMaxUpstream = skuBinding.MaxUpstreamPrice
+		if switchThreshold > 0 {
+			// 把当前 SKU 主国家与预计算备用国家共同纳入候选池，确保切出后也能按轮次均衡轮转
+			if strings.TrimSpace(skuBinding.CountryCode) != "" && strings.TrimSpace(skuBinding.CountryCode) != strings.TrimSpace(sess.CountryCode) {
+				backups = append(backups, BackupCountryCandidate{
+					CountryCode:   skuBinding.CountryCode,
+					CountryName:   skuBinding.CountryName,
+					CountryNameZH: skuBinding.CountryNameZH,
+					ProviderIDs:   skuBinding.ProviderIDs,
+				})
+			}
+			backups = append(backups, ParseBackupCountries(skuBinding.BackupCountriesJSON)...)
+		}
+	}
+	effectiveMaxPrice := ResolveEffectiveMaxPrice(bindingMaxPrice, skuMaxUpstream)
+
+	attempts, _ := s.sessions.ListAttempts(sess.ID)
+	attemptCodes := make([]string, 0, len(attempts))
+	for _, att := range attempts {
+		attemptCodes = append(attemptCodes, att.CountryCode)
+	}
+	currentTarget := BackupCountryCandidate{
+		CountryCode:   sess.CountryCode,
+		CountryName:   sess.CountryName,
+		CountryNameZH: sess.CountryNameZH,
+		ProviderIDs:   currentProviderIDs,
+	}
+	tryList := PlanSwitchCountries(currentTarget, backups, attemptCodes, switchThreshold)
+
+	act, chosenTarget, acqErr := acquireWithFailover(ctx, adapter, sess.ServiceCode, minPrice, effectiveMaxPrice, tryList)
 	if acqErr != nil {
 		// 旧号已经退掉，但新号购买失败（如暂时无号）：标记失效待人工处理退款，避免白扣费。
 		_, _ = s.sessions.TransitionStatus(
@@ -687,14 +778,13 @@ func (s *SessionService) switchNumberInternal(ctx context.Context, sess *smsrece
 	expiresAt := acqNow.Add(time.Duration(normalizeTimeout(sess.TimeoutSeconds)) * time.Second)
 	cost := parseMoneyString(act.Price)
 
-	attempts, _ := s.sessions.ListAttempts(sess.ID)
 	seq := len(attempts) + 1
 	_ = s.sessions.CreateAttempt(&smsreceivedomain.Attempt{
 		SessionID:     sess.ID,
 		Sequence:      seq,
 		RemoteHandle:  act.Handle,
 		PhoneNumber:   act.Phone,
-		CountryCode:   sess.CountryCode,
+		CountryCode:   chosenTarget.CountryCode,
 		UpstreamPrice: cost,
 		Status:        constants.SMSAttemptStatusActive,
 		AcquiredAt:    acqNow,
@@ -707,6 +797,9 @@ func (s *SessionService) switchNumberInternal(ctx context.Context, sess *smsrece
 		[]string{constants.SMSSessionStatusSwitching},
 		constants.SMSSessionStatusWaitingCode,
 		map[string]interface{}{
+			"country_code":        chosenTarget.CountryCode,
+			"country_name":        chosenTarget.CountryName,
+			"country_name_zh":     chosenTarget.CountryNameZH,
 			"current_handle":      act.Handle,
 			"current_phone":       act.Phone,
 			"upstream_cost":       cost,

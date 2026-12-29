@@ -277,6 +277,12 @@
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <Badge :variant="statusVariant(order.status)" size="sm">{{ statusLabel(order.status) }}</Badge>
+                    <Button v-if="isSmsPanelEligible(order)" as-child size="sm" class="rounded-[9px] bg-primary font-semibold text-primary-foreground hover:bg-primary/90">
+                      <RouterLink :to="`/orders/${order.order_no}#sms-receive-panel`">
+                        <Smartphone class="mr-1 h-3.5 w-3.5" />
+                        {{ t('orders.useSms') }}
+                      </RouterLink>
+                    </Button>
                     <RouterLink :to="`/orders/${order.order_no}`" class="theme-pill-link">
                       {{ t('orders.viewDetails') }}<ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
                     </RouterLink>
@@ -312,9 +318,10 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { BadgePercent, ChevronRight, Crown, Percent, ShieldCheck, ShoppingBag } from 'lucide-vue-next'
+import { BadgePercent, ChevronRight, Crown, Percent, ShieldCheck, ShoppingBag, Smartphone } from 'lucide-vue-next'
 import { getImageUrl } from '../../utils/image'
 import { pageAlertVariant, pageAlertToneClass } from '../../utils/alerts'
+import { isSmsPanelEligible } from '../../utils/smsOrder'
 import StatCard from '../../components/shared/StatCard.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'

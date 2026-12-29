@@ -29,6 +29,16 @@
               :downloading="fulfillmentDownloading"
               @download="emit('download', $event)"
             />
+            <div
+              v-else-if="orderHasSmsItems(child) && isSmsPanelEligible(order)"
+              class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs text-muted-foreground"
+            >
+              <span>{{ t('orderDetail.childFulfillmentSmsHint') }}</span>
+              <Button type="button" size="sm" variant="outline" class="h-7 rounded-full px-3 text-xs font-semibold" @click="scrollToSmsPanel">
+                <Smartphone class="h-3 w-3" />
+                {{ t('orderDetail.goToSmsConsole') }}
+              </Button>
+            </div>
             <div v-else class="text-[13px] text-muted-foreground">{{ t('orderDetail.childFulfillmentEmpty') }}</div>
           </div>
         </div>
@@ -143,10 +153,13 @@
 <script setup lang="ts">
 import { toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Smartphone } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import VaultOrderItem from './VaultOrderItem.vue'
 import VaultOrderFulfillment from './VaultOrderFulfillment.vue'
 import { useOrderDisplayHelpers } from '../../../composables/useOrderDisplayHelpers'
+import { isSmsPanelEligible, orderHasSmsItems, scrollToSmsPanel } from '../../../utils/smsOrder'
 
 const props = defineProps<{
   order: any

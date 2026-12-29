@@ -303,9 +303,93 @@ func (s *ProviderService) FetchCountryOffers(ctx context.Context, providerID uin
 		return out, nil
 	}
 
-	offers, err := adapter.GetPrices(ctx, serviceCode, "")
+	candidates, err := fetchServiceTierCandidatesWithCountries(ctx, adapter, serviceCode, countryMap)
 	if err != nil {
 		return nil, mapUpstreamError(err)
+	}
+
+	out := make([]smsreceivecontract.CountryOfferView, 0, len(candidates))
+	for _, cand := range candidates {
+		cInfo := countryMap[cand.CountryCode]
+		name := cand.CountryName
+		if name == "" {
+			name = cand.CountryCode
+		}
+		localCost := calculateLocalCost(cand.UpstreamPrice, provider.ExchangeRate)
+		localPrice := calculateLocalSellPrice(cand.UpstreamPrice, provider.ExchangeRate, provider.PriceMarkupPercent, provider.PriceRoundingMode)
+		priceF, _ := cand.UpstreamPrice.Float64()
+		score := 0.0
+		if cand.HasDeliverability && cand.DeliverabilityRate > 0 {
+			score = ComputeValueScore(cand.DeliverabilityRate, priceF, cand.UpstreamStock, defaultDynamicMinStock)
+		}
+		out = append(out, smsreceivecontract.CountryOfferView{
+			CountryCode:        cand.CountryCode,
+			CountryName:        name,
+			NameZH:             cand.CountryNameZH,
+			Prefix:             cInfo.Prefix,
+			MinPrice:           cand.UpstreamPrice.String(),
+			TotalCount:         cand.UpstreamStock,
+			LocalCost:          localCost.StringFixed(2),
+			LocalPrice:         localPrice.StringFixed(2),
+			DeliverabilityRate: cand.DeliverabilityRate,
+			ValueScore:         score,
+			ProviderIDs:        cand.ProviderIDs,
+		})
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		// 有库存的排前面，其次按综合性价比分/价格排序
+		inStockI := out[i].TotalCount > 0
+		inStockJ := out[j].TotalCount > 0
+		if inStockI != inStockJ {
+			return inStockI
+		}
+		if out[i].ValueScore != out[j].ValueScore {
+			return out[i].ValueScore > out[j].ValueScore
+		}
+		pi, _ := decimal.NewFromString(out[i].MinPrice)
+		pj, _ := decimal.NewFromString(out[j].MinPrice)
+		if !pi.Equal(pj) {
+			return pi.LessThan(pj)
+		}
+		return out[i].CountryCode < out[j].CountryCode
+	})
+	return out, nil
+}
+
+// fetchServiceTierCandidates 聚合上游国家列表、实时报价与库存，以及可选的 24h 接码成功率统计。
+// 成功率查询属于最佳努力增强：上游不支持或临时超时时自动降级，不影响正常报价获取与同步。
+func fetchServiceTierCandidates(ctx context.Context, adapter smsapi.Adapter, serviceCode string) ([]TierCandidate, error) {
+	countries, err := adapter.GetCountries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	countryMap := make(map[string]smsapi.Country, len(countries))
+	for _, c := range countries {
+		countryMap[c.ID] = c
+	}
+	return fetchServiceTierCandidatesWithCountries(ctx, adapter, serviceCode, countryMap)
+}
+
+func fetchServiceTierCandidatesWithCountries(ctx context.Context, adapter smsapi.Adapter, serviceCode string, countryMap map[string]smsapi.Country) ([]TierCandidate, error) {
+
+	offers, err := adapter.GetPrices(ctx, serviceCode, "")
+	if err != nil {
+		return nil, err
+	}
+
+	deliverabilityMap := make(map[string]float64)
+	if dq, ok := adapter.(smsapi.DeliverabilityQuerier); ok {
+		statsCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+		stats, statsErr := dq.GetDeliverability(statsCtx, serviceCode, 24, "")
+		cancel()
+		if statsErr == nil {
+			for _, st := range stats {
+				if st.CountryID != "" && st.SuccessRate > 0 {
+					deliverabilityMap[st.CountryID] = st.SuccessRate
+				}
+			}
+		}
 	}
 
 	type agg struct {
@@ -344,46 +428,33 @@ func (s *ProviderService) FetchCountryOffers(ctx context.Context, providerID uin
 		}
 	}
 
-	out := make([]smsreceivecontract.CountryOfferView, 0, len(byCountry))
+	candidates := make([]TierCandidate, 0, len(byCountry))
 	for countryID, entry := range byCountry {
 		if !entry.hasMinPrice {
 			continue
 		}
 		cInfo := countryMap[countryID]
-		name := cInfo.Name
+		name := strings.TrimSpace(cInfo.Name)
 		if name == "" {
 			name = countryID
 		}
-		localCost := calculateLocalCost(entry.minPrice, provider.ExchangeRate)
-		localPrice := calculateLocalSellPrice(entry.minPrice, provider.ExchangeRate, provider.PriceMarkupPercent, provider.PriceRoundingMode)
-		out = append(out, smsreceivecontract.CountryOfferView{
-			CountryCode: countryID,
-			CountryName: name,
-			NameZH:      cInfo.NameZH,
-			Prefix:      cInfo.Prefix,
-			MinPrice:    entry.minPrice.String(),
-			TotalCount:  entry.totalCount,
-			LocalCost:   localCost.StringFixed(2),
-			LocalPrice:  localPrice.StringFixed(2),
-			ProviderIDs: strings.Join(entry.providerIDs, ","),
+		nameZH := strings.TrimSpace(cInfo.NameZH)
+		if nameZH == "" {
+			nameZH = name
+		}
+		rate, hasRate := deliverabilityMap[countryID]
+		candidates = append(candidates, TierCandidate{
+			CountryCode:        countryID,
+			CountryName:        name,
+			CountryNameZH:      nameZH,
+			UpstreamPrice:      entry.minPrice,
+			UpstreamStock:      entry.totalCount,
+			DeliverabilityRate: rate,
+			HasDeliverability:  hasRate,
+			ProviderIDs:        strings.Join(entry.providerIDs, ","),
 		})
 	}
-
-	sort.Slice(out, func(i, j int) bool {
-		// 有库存的排前面，其次按价格升序
-		inStockI := out[i].TotalCount > 0
-		inStockJ := out[j].TotalCount > 0
-		if inStockI != inStockJ {
-			return inStockI
-		}
-		pi, _ := decimal.NewFromString(out[i].MinPrice)
-		pj, _ := decimal.NewFromString(out[j].MinPrice)
-		if !pi.Equal(pj) {
-			return pi.LessThan(pj)
-		}
-		return out[i].CountryCode < out[j].CountryCode
-	})
-	return out, nil
+	return candidates, nil
 }
 
 func (s *ProviderService) openAdapter(provider *smsreceivedomain.Provider) (smsapi.Adapter, error) {

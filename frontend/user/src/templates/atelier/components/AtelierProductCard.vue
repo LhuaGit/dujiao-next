@@ -52,7 +52,7 @@
           <span class="inline-flex items-center gap-1">
             <span
               class="h-1.5 w-1.5 shrink-0 rounded-full"
-              :class="product.fulfillment_type === 'auto' ? 'bg-success' : 'bg-muted-foreground/50'"
+              :class="product.fulfillment_type === 'auto' ? 'bg-success' : (product.fulfillment_type === 'sms' ? 'bg-primary' : 'bg-muted-foreground/50')"
               aria-hidden="true"
             ></span>
             {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
@@ -68,11 +68,13 @@
         class="inline-flex h-6 items-center gap-1.5 rounded-[6px] border px-2 text-[11.5px] font-semibold"
         :class="product.fulfillment_type === 'auto'
           ? 'border-success/30 bg-success-soft text-success'
-          : 'border-border bg-secondary text-muted-foreground'"
+          : (product.fulfillment_type === 'sms'
+            ? 'border-primary/30 bg-primary/10 text-primary'
+            : 'border-border bg-secondary text-muted-foreground')"
       >
         <span
           class="h-1.5 w-1.5 shrink-0 rounded-full"
-          :class="product.fulfillment_type === 'auto' ? 'bg-success' : 'bg-muted-foreground/60'"
+          :class="product.fulfillment_type === 'auto' ? 'bg-success' : (product.fulfillment_type === 'sms' ? 'bg-primary' : 'bg-muted-foreground/60')"
           aria-hidden="true"
         ></span>
         <span class="truncate">{{ getFulfillmentTypeLabel(product.fulfillment_type) }}</span>
@@ -185,11 +187,13 @@
         class="inline-flex h-[22px] items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-semibold"
         :class="product.fulfillment_type === 'auto'
           ? 'border-success/30 bg-success-soft text-success'
-          : 'border-border bg-secondary text-muted-foreground'"
+          : (product.fulfillment_type === 'sms'
+            ? 'border-primary/30 bg-primary/10 text-primary'
+            : 'border-border bg-secondary text-muted-foreground')"
       >
         <span
           class="h-1.5 w-1.5 shrink-0 rounded-full"
-          :class="product.fulfillment_type === 'auto' ? 'bg-success' : 'bg-muted-foreground/60'"
+          :class="product.fulfillment_type === 'auto' ? 'bg-success' : (product.fulfillment_type === 'sms' ? 'bg-primary' : 'bg-muted-foreground/60')"
           aria-hidden="true"
         ></span>
         <span>{{ getFulfillmentTypeLabel(product.fulfillment_type) }}</span>

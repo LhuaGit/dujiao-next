@@ -100,7 +100,8 @@
     "changelogTag": "UPDATES",
     "assurance": {
       "autoDesc": "Automatically delivered upon payment",
-      "manualDesc": "Verified & delivered promptly"
+      "manualDesc": "Verified & delivered promptly",
+      "smsDesc": "Auto-assigns a phone number on the order page after payment, with live SMS code polling and cooldown-protected switching"
     }
   },
   "breadcrumb": {
@@ -225,6 +226,7 @@
     "relatedPosts": "Related Articles",
     "deliveryReassurance": "After payment, your code is delivered instantly to the order page and your email — visible only to you.",
     "deliveryReassuranceManual": "After payment, your order is handled manually. Progress and results are posted to the order page and your email.",
+    "deliveryReassuranceSms": "After payment, a phone number for your chosen country is assigned automatically on the order detail page, with live SMS code updates and cooldown-protected switching.",
     "loginToBuy": "Login to buy",
     "addToCart": "Add to cart",
     "copyAffiliateLink": "Copy affiliate link",
@@ -235,6 +237,13 @@
     "buyNow": "Buy now",
     "fulfillmentLabel": "Fulfillment",
     "skuTitle": "Choose SKU",
+    "smsSkuTitle": "Choose SMS Tier",
+    "smsGuide": {
+      "title": "How Auto SMS Works",
+      "step1": "Choose your SMS tier above and complete checkout (1 dedicated phone number per order).",
+      "step2": "Use it directly on the Order Detail page after payment—no separate redemption key or external site needed.",
+      "step3": "Incoming codes refresh every 4s or on demand via \"Get SMS Code\"; if no SMS arrives, switch numbers after cooldown."
+    },
     "skuRequired": "Please select a SKU before purchase",
     "skuFallback": "Default SKU",
     "skuStockUnlimited": "Unlimited stock",
@@ -1646,6 +1655,7 @@
     "emptyAction": "Place order",
     "orderNo": "Order No",
     "viewDetails": "View details",
+    "useSms": "Use SMS",
     "payNow": "Pay now",
     "prevPage": "Prev",
     "nextPage": "Next",
@@ -1697,6 +1707,8 @@
     "subtitle": "Check order status and fulfillment",
     "notFound": "Order not found or deleted",
     "payNow": "Pay now",
+    "useSms": "Use SMS",
+    "viewSmsCode": "View SMS Code",
     "cancel": "Cancel order",
     "cancelConfirm": "Confirm cancel this order?",
     "cancelFailed": "Cancel failed, please try again",
@@ -1739,6 +1751,8 @@
     "childItemsTitle": "Child order items",
     "childFulfillmentTitle": "Child fulfillment",
     "childFulfillmentEmpty": "No fulfillment yet",
+    "childFulfillmentSmsHint": "For Auto SMS orders, use the Auto SMS Console above to copy your phone number, fetch verification codes, or switch numbers.",
+    "goToSmsConsole": "Open SMS Console",
     "manualSubmissionTitle": "Submitted information",
     "fulfillmentTitle": "Fulfillment",
     "fulfillmentType": "Type",
@@ -1797,17 +1811,30 @@
     "authClear": "Clear saved info"
   },
   "smsReceive": {
-    "title": "Auto SMS Verification",
-    "subtitle": "Receive phone numbers and SMS verification codes in real time, with cooldown-protected number switching.",
+    "title": "Auto SMS Console",
+    "subtitle": "Get your phone number, fetch SMS codes, and switch numbers directly on this page—no external site required.",
     "loading": "Loading SMS session...",
-    "preparing": "Assigning a phone number for your order, please wait...",
+    "preparing": "Requesting a phone number from the SMS channel (usually 2–5s). This page refreshes automatically...",
     "expiresIn": "Time remaining",
     "phoneLabel": "Assigned Phone Number",
-    "acquiringPhone": "Acquiring phone number...",
-    "codeLabel": "Verification Code Received",
+    "phoneTip": "Enter the phone number on the target service to send SMS (check the country dial code so it is not duplicated).",
+    "acquiringPhone": "Assigning phone number...",
+    "codeLabel": "SMS Verification Code Received",
+    "waitingCodeTitle": "Waiting for SMS Code",
+    "waitingCodeDesc": "Auto-checking every 4s, or click the button on the right to fetch immediately",
     "autoPollingHint": "Checking for incoming SMS automatically every 4 seconds. Enter the phone number above on the target service.",
+    "switchGuideTitle": "Didn't receive an SMS or number rejected?",
+    "switchGuideDesc": "After the {cooldown}s cooldown, click \"Switch Number\" to release the current number and get a new one (up to {max} free switches; after consecutive retries in one country, the system automatically rotates to a high-deliverability backup country, and if a code already arrived on the old number it is shown directly).",
     "conservativePolicyHint": "You can switch or cancel after a {cooldown}s cooldown (up to {max} switches allowed).",
     "manualRefundNotice": "This SMS session is inactive and balances are not auto-refunded. Please contact support with your order number for a manual refund.",
+    "steps": {
+      "step1Title": "1. Copy Number",
+      "step1Desc": "Trigger SMS on target service",
+      "step2Title": "2. Get SMS Code",
+      "step2Desc": "Auto-refreshes every 4s or pull now",
+      "step3Title": "3. Switch if Needed",
+      "step3Desc": "Get a new number after cooldown"
+    },
     "status": {
       "pending": "Acquiring",
       "waiting_code": "Waiting for Code",
@@ -1822,7 +1849,7 @@
       "copyPhone": "Copy Phone",
       "copyCode": "Copy Code",
       "copied": "Copied",
-      "pollNow": "Check Now",
+      "pollNow": "Get SMS Code",
       "polling": "Checking...",
       "switchNumber": "Switch Number ({remaining} left)",
       "switchCooldown": "Switch in {seconds}s",
@@ -1840,6 +1867,7 @@
       "codeReceived": "Verification code received: {code}",
       "stillWaiting": "No SMS received yet; auto-checking continues",
       "switchSuccess": "Switched to new number: {phone}",
+      "switchCountrySuccess": "Automatically switched to backup country ({country}), new number: {phone}",
       "cancelSuccess": "SMS session canceled. Contact support if you need a manual refund.",
       "copied": "Copied to clipboard"
     },

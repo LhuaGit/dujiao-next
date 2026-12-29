@@ -280,6 +280,12 @@
                       <Badge :variant="statusVariant(order.status)" size="sm">
                         {{ statusLabel(order.status) }}
                       </Badge>
+                      <Button v-if="isSmsPanelEligible(order)" as-child size="sm" class="rounded-full font-semibold">
+                        <router-link :to="`/orders/${order.order_no}#sms-receive-panel`">
+                          <Smartphone class="mr-1 h-3.5 w-3.5" />
+                          {{ t('orders.useSms') }}
+                        </router-link>
+                      </Button>
                       <router-link :to="`/orders/${order.order_no}`" class="theme-pill-link">{{ t('orders.viewDetails') }}<ChevronRight class="h-3.5 w-3.5" aria-hidden="true" /></router-link>
                       <Button v-if="order.status === 'pending_payment'" as-child size="sm">
                         <router-link :to="`/pay?order_no=${order.order_no}`">{{ t('orders.payNow') }}</router-link>
@@ -314,9 +320,10 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ChevronRight, Crown, ShoppingBag, ShieldCheck, Percent, BadgePercent } from 'lucide-vue-next'
+import { ChevronRight, Crown, ShoppingBag, ShieldCheck, Percent, BadgePercent, Smartphone } from 'lucide-vue-next'
 import { getImageUrl } from '../utils/image'
 import { pageAlertVariant, pageAlertToneClass } from '../utils/alerts'
+import { isSmsPanelEligible } from '../utils/smsOrder'
 import StatCard from '../components/shared/StatCard.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'

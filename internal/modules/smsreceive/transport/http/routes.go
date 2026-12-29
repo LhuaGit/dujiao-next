@@ -15,6 +15,7 @@ func RegisterAdminRoutes(admin gin.IRoutes, handler *AdminHandler) {
 	admin.GET("/sms/products/:product_id/binding", handler.GetProductBinding)
 	admin.PUT("/sms/products/:product_id/binding", handler.UpsertProductBinding)
 	admin.POST("/sms/products/:product_id/sync-skus", handler.SyncProductCountrySKUs)
+	admin.POST("/sms/products/:product_id/sync-tiers", handler.SyncProductDynamicTiers)
 	admin.GET("/sms/sessions", handler.ListSessions)
 	admin.GET("/sms/sessions/:id", handler.GetSession)
 	admin.POST("/sms/sessions/:id/poll", handler.PollSession)

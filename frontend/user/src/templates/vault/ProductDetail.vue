@@ -48,7 +48,7 @@
           <div class="mb-1.5 flex flex-wrap gap-2">
             <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-semibold" :class="stockPillTone">{{ getStockStatusLabel(product) }}</span>
             <span class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--teal-soft)] px-2.5 py-1 text-[12.5px] font-semibold text-[color:var(--teal-strong)]">
-              <component :is="product.fulfillment_type === 'auto' ? Zap : Pencil" class="h-3.5 w-3.5" />
+              <component :is="product.fulfillment_type === 'sms' ? Smartphone : (product.fulfillment_type === 'auto' ? Zap : Pencil)" class="h-3.5 w-3.5" />
               {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
             </span>
             <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-semibold" :class="product.purchase_type === 'guest' ? 'bg-[color:var(--gold-soft)] text-[color:var(--gold-strong)]' : 'bg-[color:var(--teal-soft)] text-[color:var(--teal-strong)]'">
@@ -134,13 +134,15 @@
 
           <!-- 规格 -->
           <div v-if="activeSkus.length" class="my-5">
-            <div class="mb-2.5 text-[13px] font-bold uppercase tracking-[0.04em] text-muted-foreground">{{ t('productDetail.skuTitle') }}</div>
+            <div class="mb-2.5 text-[13px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
+              {{ product.fulfillment_type === 'sms' ? t('productDetail.smsSkuTitle') : t('productDetail.skuTitle') }}
+            </div>
             <div class="flex flex-wrap gap-2.5">
               <button
                 v-for="sku in activeSkus"
                 :key="sku.id"
                 type="button"
-                class="flex min-w-[86px] flex-col items-start gap-0.5 rounded-sm border-2 px-4 py-2.5 text-sm font-semibold"
+                class="flex min-w-[116px] flex-col items-start gap-0.5 rounded-sm border-2 px-4 py-2.5 text-sm font-semibold"
                 :class="[
                   normalizeSkuId(sku.id) === selectedSkuId ? 'border-primary bg-primary/10 text-primary' : 'border-hairline-strong bg-card text-foreground',
                   !isSkuPurchasable(sku) ? 'cursor-not-allowed opacity-[0.42]' : '',
@@ -148,7 +150,12 @@
                 :disabled="!isSkuPurchasable(sku)"
                 @click="selectedSkuId = normalizeSkuId(sku.id)"
               >
-                {{ skuDisplayText(sku) }}
+                <div class="flex w-full items-center justify-between gap-2">
+                  <span>{{ skuDisplayText(sku) }}</span>
+                  <span v-if="product.fulfillment_type === 'sms' && sku.price_amount != null" class="font-mono text-xs font-bold">
+                    {{ formatPrice(sku.price_amount, siteCurrency) }}
+                  </span>
+                </div>
                 <span class="text-xs font-semibold" :class="normalizeSkuId(sku.id) === selectedSkuId ? 'text-primary' : 'text-muted-foreground'">{{ skuStockText(sku) }}</span>
               </button>
             </div>
@@ -183,8 +190,25 @@
           </div>
 
           <div class="mt-4 flex items-center gap-3 rounded-md bg-[color:var(--teal-soft)] px-[18px] py-3.5 text-[color:var(--teal-strong)]">
-            <component :is="product.fulfillment_type === 'manual' ? Pencil : TicketCheck" class="h-[22px] w-[22px] flex-none" />
-            <span class="text-sm font-semibold">{{ product.fulfillment_type === 'manual' ? t('productDetail.deliveryReassuranceManual') : t('productDetail.deliveryReassurance') }}</span>
+            <component :is="product.fulfillment_type === 'sms' ? Smartphone : (product.fulfillment_type === 'manual' ? Pencil : TicketCheck)" class="h-[22px] w-[22px] flex-none" />
+            <span class="text-sm font-semibold">
+              {{ product.fulfillment_type === 'sms' ? t('productDetail.deliveryReassuranceSms') : (product.fulfillment_type === 'manual' ? t('productDetail.deliveryReassuranceManual') : t('productDetail.deliveryReassurance')) }}
+            </span>
+          </div>
+
+          <div
+            v-if="product.fulfillment_type === 'sms'"
+            class="mt-3 rounded-md border border-primary/20 bg-primary/5 px-[18px] py-3.5 text-xs"
+          >
+            <div class="mb-2 flex items-center gap-1.5 font-bold text-foreground">
+              <Smartphone class="h-4 w-4 text-primary" />
+              <span>{{ t('productDetail.smsGuide.title') }}</span>
+            </div>
+            <ol class="list-decimal space-y-1.5 pl-4 leading-relaxed text-muted-foreground">
+              <li>{{ t('productDetail.smsGuide.step1') }}</li>
+              <li>{{ t('productDetail.smsGuide.step2') }}</li>
+              <li>{{ t('productDetail.smsGuide.step3') }}</li>
+            </ol>
           </div>
         </div>
       </section>
@@ -254,7 +278,7 @@ import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   AlertCircle, ArrowLeft, ChevronRight, Link2, Lock, Minus, Package, Pencil, Plus,
-  RotateCw, ShoppingCart, Tag, TicketCheck, UserPlus, Zap,
+  RotateCw, ShoppingCart, Smartphone, Tag, TicketCheck, UserPlus, Zap,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { processHtmlForDisplay } from '../../utils/content'

@@ -105,3 +105,20 @@ func (c *Consumer) handleDownstreamCallback(ctx context.Context, task *asynq.Tas
 	}
 	return nil
 }
+
+// handleSMSCatalogSync 巡检所有开启自动同步的动态两档接码商品，按各自同步间隔刷新档位、价格与毛利上限。
+func (c *Consumer) handleSMSCatalogSync(ctx context.Context, _ *asynq.Task) error {
+	if c == nil || c.SMSBindingService == nil {
+		logger.Debugw("worker_sms_catalog_sync_skip_nil")
+		return nil
+	}
+	synced, err := c.SMSBindingService.SyncAllAutoSyncProducts(ctx)
+	if err != nil {
+		logger.Warnw("worker_sms_catalog_sync_partial_failed", "synced", synced, "error", err)
+		return nil
+	}
+	if synced > 0 {
+		logger.Infow("worker_sms_catalog_sync_ok", "synced", synced)
+	}
+	return nil
+}

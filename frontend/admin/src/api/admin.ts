@@ -736,6 +736,7 @@ export const adminAPI = {
   getSMSProductBinding: (productId: number) => api.get(`/admin/sms/products/${productId}/binding`),
   upsertSMSProductBinding: (productId: number, data: Record<string, unknown>) => api.put(`/admin/sms/products/${productId}/binding`, data),
   syncSMSProductCountrySKUs: (productId: number, data: { countries: Record<string, unknown>[] }) => api.post(`/admin/sms/products/${productId}/sync-skus`, data),
+  syncSMSProductDynamicTiers: (productId: number) => api.post(`/admin/sms/products/${productId}/sync-tiers`),
   getSMSSessions: (params?: Record<string, unknown>) => api.get('/admin/sms/sessions', { params }),
   getSMSSession: (id: number) => api.get(`/admin/sms/sessions/${id}`),
   pollSMSSession: (id: number) => api.post(`/admin/sms/sessions/${id}/poll`),

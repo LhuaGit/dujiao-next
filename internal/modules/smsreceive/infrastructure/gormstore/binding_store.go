@@ -37,6 +37,15 @@ func (s *BindingStore) GetProductBinding(productID uint) (*smsreceivedomain.Prod
 	return &binding, nil
 }
 
+func (s *BindingStore) ListAutoSyncProductBindings() ([]smsreceivedomain.ProductBinding, error) {
+	var list []smsreceivedomain.ProductBinding
+	err := s.db.Preload("Provider", "deleted_at IS NULL").
+		Where("deleted_at IS NULL AND auto_sync_enabled = ? AND pricing_mode = ?", true, "dynamic_tiers").
+		Order("id ASC").
+		Find(&list).Error
+	return list, err
+}
+
 func (s *BindingStore) UpsertProductBinding(binding *smsreceivedomain.ProductBinding) error {
 	now := time.Now()
 	return s.db.Transaction(func(tx *gorm.DB) error {
@@ -57,17 +66,35 @@ func (s *BindingStore) UpsertProductBinding(binding *smsreceivedomain.ProductBin
 		return tx.Model(&smsreceivedomain.ProductBinding{}).
 			Where("id = ?", existing.ID).
 			Updates(map[string]interface{}{
-				"provider_id":      binding.ProviderID,
-				"service_code":     binding.ServiceCode,
-				"cooldown_seconds": binding.CooldownSeconds,
-				"timeout_seconds":  binding.TimeoutSeconds,
-				"max_switches":     binding.MaxSwitches,
-				"min_price":        binding.MinPrice,
-				"max_price":        binding.MaxPrice,
-				"deleted_at":       nil,
-				"updated_at":       now,
+				"provider_id":              binding.ProviderID,
+				"service_code":             binding.ServiceCode,
+				"pricing_mode":             binding.PricingMode,
+				"auto_sync_enabled":        binding.AutoSyncEnabled,
+				"sync_interval_minutes":    binding.SyncIntervalMinutes,
+				"price_markup_percent":     binding.PriceMarkupPercent,
+				"min_sell_price":           binding.MinSellPrice,
+				"min_margin_percent":       binding.MinMarginPercent,
+				"min_success_rate":         binding.MinSuccessRate,
+				"min_stock":                binding.MinStock,
+				"cooldown_seconds":         binding.CooldownSeconds,
+				"timeout_seconds":          binding.TimeoutSeconds,
+				"max_switches":             binding.MaxSwitches,
+				"switch_country_threshold": binding.SwitchCountryThreshold,
+				"min_price":                binding.MinPrice,
+				"max_price":                binding.MaxPrice,
+				"deleted_at":               nil,
+				"updated_at":               now,
 			}).Error
 	})
+}
+
+func (s *BindingStore) UpdateProductBindingLastSynced(id uint, syncedAt time.Time) error {
+	return s.db.Model(&smsreceivedomain.ProductBinding{}).
+		Where("id = ? AND deleted_at IS NULL", id).
+		Updates(map[string]interface{}{
+			"last_synced_at": &syncedAt,
+			"updated_at":     syncedAt,
+		}).Error
 }
 
 func (s *BindingStore) CountProductBindingsByProvider(providerID uint) (int64, error) {
@@ -125,18 +152,22 @@ func (s *BindingStore) UpsertSKUBindings(bindings []smsreceivedomain.SKUBinding)
 			if err := tx.Model(&smsreceivedomain.SKUBinding{}).
 				Where("id = ?", existing.ID).
 				Updates(map[string]interface{}{
-					"product_binding_id": item.ProductBindingID,
-					"product_id":         item.ProductID,
-					"country_code":       item.CountryCode,
-					"country_name":       item.CountryName,
-					"country_name_zh":    item.CountryNameZH,
-					"upstream_price":     item.UpstreamPrice,
-					"upstream_stock":     item.UpstreamStock,
-					"provider_ids":       item.ProviderIDs,
-					"is_active":          item.IsActive,
-					"last_synced_at":     item.LastSyncedAt,
-					"deleted_at":         nil,
-					"updated_at":         now,
+					"product_binding_id":    item.ProductBindingID,
+					"product_id":            item.ProductID,
+					"tier_key":              item.TierKey,
+					"country_code":          item.CountryCode,
+					"country_name":          item.CountryName,
+					"country_name_zh":       item.CountryNameZH,
+					"upstream_price":        item.UpstreamPrice,
+					"upstream_stock":        item.UpstreamStock,
+					"deliverability_rate":   item.DeliverabilityRate,
+					"max_upstream_price":    item.MaxUpstreamPrice,
+					"backup_countries_json": item.BackupCountriesJSON,
+					"provider_ids":          item.ProviderIDs,
+					"is_active":             item.IsActive,
+					"last_synced_at":        item.LastSyncedAt,
+					"deleted_at":            nil,
+					"updated_at":            now,
 				}).Error; err != nil {
 				return err
 			}

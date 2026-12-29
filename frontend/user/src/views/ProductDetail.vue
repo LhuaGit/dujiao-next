@@ -55,8 +55,9 @@
                 <Lock v-else class="h-3 w-3" />
                 {{ getPurchaseTypeLabel(product.purchase_type) }}
               </Badge>
-              <Badge :variant="product.fulfillment_type === 'auto' ? 'info' : 'neutral'">
-                <Zap v-if="product.fulfillment_type === 'auto'" class="h-3 w-3" />
+              <Badge :variant="product.fulfillment_type === 'auto' || product.fulfillment_type === 'sms' ? 'info' : 'neutral'">
+                <Smartphone v-if="product.fulfillment_type === 'sms'" class="h-3 w-3" />
+                <Zap v-else-if="product.fulfillment_type === 'auto'" class="h-3 w-3" />
                 <Clock v-else class="h-3 w-3" aria-hidden="true" />
                 {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
               </Badge>
@@ -110,7 +111,9 @@
 
 
             <div v-if="activeSkus.length" class="mt-6">
-              <h2 class="mb-2.5 text-[13px] font-semibold text-muted-foreground">{{ t('productDetail.skuTitle') }}</h2>
+              <h2 class="mb-2.5 text-[13px] font-semibold text-muted-foreground">
+                {{ product.fulfillment_type === 'sms' ? t('productDetail.smsSkuTitle') : t('productDetail.skuTitle') }}
+              </h2>
               <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
                 <button
                   v-for="(sku, skuIndex) in activeSkus"
@@ -126,7 +129,15 @@
                   :aria-pressed="normalizeSkuId(sku.id) === selectedSkuId"
                   @click="selectedSkuId = normalizeSkuId(sku.id)"
                 >
-                  <span class="font-semibold leading-tight">{{ skuDisplayText(sku) }}</span>
+                  <div class="flex w-full items-center justify-between gap-2">
+                    <span class="font-semibold leading-tight">{{ skuDisplayText(sku) }}</span>
+                    <span
+                      v-if="product.fulfillment_type === 'sms' && sku.price_amount != null"
+                      class="shrink-0 font-mono text-xs font-bold text-primary"
+                    >
+                      {{ formatPrice(sku.price_amount, siteCurrency) }}
+                    </span>
+                  </div>
                   <span class="mt-1 rounded-full border px-2 py-0.5 text-[11px]" :class="skuStockBadgeClass(sku)">
                     {{ skuStockText(sku) }}
                   </span>
@@ -193,6 +204,22 @@
                 </Button>
                 <p v-if="affiliateRateHint" class="text-center text-xs text-muted-foreground">{{ affiliateRateHint }}</p>
               </div>
+            </div>
+
+            <!-- 自动接码使用流程说明 -->
+            <div
+              v-if="product.fulfillment_type === 'sms'"
+              class="mt-5 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-xs"
+            >
+              <div class="mb-2 flex items-center gap-1.5 font-semibold text-foreground">
+                <Smartphone class="h-4 w-4 text-primary" />
+                <span>{{ t('productDetail.smsGuide.title') }}</span>
+              </div>
+              <ol class="list-decimal space-y-1.5 pl-4 leading-relaxed text-muted-foreground">
+                <li>{{ t('productDetail.smsGuide.step1') }}</li>
+                <li>{{ t('productDetail.smsGuide.step2') }}</li>
+                <li>{{ t('productDetail.smsGuide.step3') }}</li>
+              </ol>
             </div>
           </div>
 
@@ -281,7 +308,7 @@
 <script setup lang="ts">
 import { computed, ref, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeft, Clock, Link2, Lock, Minus, Plus, RotateCw, ShoppingCart, Tag, UserPlus, Zap } from 'lucide-vue-next'
+import { ArrowLeft, Clock, Link2, Lock, Minus, Plus, RotateCw, ShoppingCart, Smartphone, Tag, UserPlus, Zap } from 'lucide-vue-next'
 import { getImageUrl } from '../utils/image'
 import { processHtmlForDisplay } from '../utils/content'
 import { useProductDetail } from '../composables/useProductDetail'

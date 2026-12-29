@@ -59,11 +59,13 @@
                       class="inline-flex h-5.5 items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-semibold"
                       :class="product.fulfillment_type === 'auto'
                         ? 'border-success/30 bg-success-soft text-success'
-                        : 'border-border bg-secondary text-muted-foreground'"
+                        : (product.fulfillment_type === 'sms'
+                          ? 'border-primary/30 bg-primary/10 text-primary'
+                          : 'border-border bg-secondary text-muted-foreground')"
                     >
                       <span
                         class="h-1.5 w-1.5 rounded-full"
-                        :class="product.fulfillment_type === 'auto' ? 'bg-success' : 'bg-muted-foreground/60'"
+                        :class="product.fulfillment_type === 'auto' ? 'bg-success' : (product.fulfillment_type === 'sms' ? 'bg-primary' : 'bg-muted-foreground/60')"
                         aria-hidden="true"
                       ></span>
                       {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
@@ -145,7 +147,7 @@
             <section v-if="activeSkus.length" class="prism-card rounded-[16px] bg-card p-5 sm:p-6">
               <h2 class="mb-3.5 flex items-center text-sm font-bold tracking-[-0.015em] text-foreground">
                 <span class="prism-step-badge mr-2 font-mono">01</span>
-                <span>{{ t('atelier.stepSku') }}</span>
+                <span>{{ product.fulfillment_type === 'sms' ? t('productDetail.smsSkuTitle') : t('atelier.stepSku') }}</span>
               </h2>
               <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <button
@@ -300,7 +302,10 @@
 
               <div class="flex items-center justify-between gap-4">
                 <dt class="shrink-0 text-muted-foreground">{{ t('atelier.receiptDelivery') }}</dt>
-                <dd class="font-medium" :class="product.fulfillment_type === 'auto' ? 'text-success' : 'text-foreground'">
+                <dd
+                  class="font-medium"
+                  :class="product.fulfillment_type === 'auto' || product.fulfillment_type === 'sms' ? 'text-success' : 'text-foreground'"
+                >
                   {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
                 </dd>
               </div>
@@ -396,10 +401,26 @@
 
             <!-- 底部交付提示 -->
             <div class="mt-4 flex items-center gap-2 rounded-[10px] border bg-secondary/50 px-3 py-2.5 text-xs text-muted-foreground">
-              <ShieldCheck class="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+              <Smartphone v-if="product.fulfillment_type === 'sms'" class="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <ShieldCheck v-else class="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
               <span>
-                {{ product.fulfillment_type === 'auto' ? t('atelier.assurance.autoDesc') : t('atelier.assurance.manualDesc') }}
+                {{ product.fulfillment_type === 'auto' ? t('atelier.assurance.autoDesc') : (product.fulfillment_type === 'sms' ? t('atelier.assurance.smsDesc') : t('atelier.assurance.manualDesc')) }}
               </span>
+            </div>
+
+            <div
+              v-if="product.fulfillment_type === 'sms'"
+              class="mt-3 rounded-[10px] border border-primary/20 bg-primary/5 p-3 text-xs"
+            >
+              <div class="mb-1.5 flex items-center gap-1.5 font-semibold text-foreground">
+                <Smartphone class="h-3.5 w-3.5 text-primary" />
+                <span>{{ t('productDetail.smsGuide.title') }}</span>
+              </div>
+              <ol class="list-decimal space-y-1 pl-4 leading-relaxed text-muted-foreground">
+                <li>{{ t('productDetail.smsGuide.step1') }}</li>
+                <li>{{ t('productDetail.smsGuide.step2') }}</li>
+                <li>{{ t('productDetail.smsGuide.step3') }}</li>
+              </ol>
             </div>
           </aside>
         </div>
@@ -465,6 +486,7 @@ import {
   RotateCw,
   ShieldCheck,
   ShoppingCart,
+  Smartphone,
   Tag,
   UserPlus,
 } from 'lucide-vue-next'

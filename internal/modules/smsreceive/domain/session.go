@@ -25,7 +25,7 @@ type Session struct {
 	RawText           string       `gorm:"type:text" json:"raw_text"`
 	UpstreamCost      money.Amount `gorm:"type:decimal(20,4);not null;default:0" json:"upstream_cost"`
 	SwitchCount       int          `gorm:"not null;default:0" json:"switch_count"`
-	MaxSwitches       int          `gorm:"not null;default:3" json:"max_switches"`
+	MaxSwitches       int          `gorm:"not null;default:6" json:"max_switches"`
 	CooldownSeconds   int          `gorm:"not null;default:120" json:"cooldown_seconds"`
 	TimeoutSeconds    int          `gorm:"not null;default:900" json:"timeout_seconds"`
 	NeedsManualRefund bool         `gorm:"not null;default:false;index" json:"needs_manual_refund"`
