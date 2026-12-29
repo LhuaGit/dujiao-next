@@ -51,6 +51,7 @@ type OrderService struct {
 	resellerAccounting      resellerAccountingTransactions
 	riskControlSvc          orderriskcontract.Controller
 	productMappingService   upstreamStockEnsurer
+	smsOrderValidator       smsOrderItemValidator
 	expireMinutes           int
 }
 
@@ -83,6 +84,11 @@ type upstreamStockEnsurer interface {
 	EnsureUpstreamStockForOrder(localSKUID uint, quantity int) error
 }
 
+// smsOrderItemValidator 是下单校验依赖的最小接码绑定校验端口。
+type smsOrderItemValidator interface {
+	ValidateSMSOrderItem(productID uint, skuID uint, quantity int) error
+}
+
 // OrderServiceOptions 订单服务构造参数
 type OrderServiceOptions struct {
 	OrderStore              ordercontract.Store
@@ -112,6 +118,14 @@ func (s *OrderService) SetProductMappingService(svc upstreamStockEnsurer) {
 		return
 	}
 	s.productMappingService = svc
+}
+
+// SetSMSOrderValidator 注入接码商品 SKU 国家绑定校验服务。
+func (s *OrderService) SetSMSOrderValidator(validator smsOrderItemValidator) {
+	if s == nil {
+		return
+	}
+	s.smsOrderValidator = validator
 }
 
 // NewOrderService 创建订单服务

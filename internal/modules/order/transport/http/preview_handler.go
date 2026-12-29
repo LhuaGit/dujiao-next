@@ -15,6 +15,7 @@ import (
 	couponcontract "github.com/dujiao-next/internal/modules/coupon/contract"
 	promotioncontract "github.com/dujiao-next/internal/modules/promotion/contract"
 	resellermodule "github.com/dujiao-next/internal/modules/reseller/contract"
+	smsreceivecontract "github.com/dujiao-next/internal/modules/smsreceive/contract"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
 	"github.com/dujiao-next/internal/shared/jsonmap"
@@ -369,6 +370,10 @@ var userOrderCommonErrorRules = []mappedError{
 	{target: manualform.ErrFieldInvalid, code: response.CodeBadRequest, key: "error.manual_form_field_invalid"},
 	{target: manualform.ErrTypeInvalid, code: response.CodeBadRequest, key: "error.manual_form_type_invalid"},
 	{target: manualform.ErrOptionInvalid, code: response.CodeBadRequest, key: "error.manual_form_option_invalid"},
+	{target: smsreceivecontract.ErrSMSQuantityLimitInvalid, code: response.CodeBadRequest, key: "error.sms_quantity_limit_invalid"},
+	{target: smsreceivecontract.ErrBindingNotFound, code: response.CodeBadRequest, key: "error.sms_binding_not_found"},
+	{target: smsreceivecontract.ErrSKUBindingNotFound, code: response.CodeBadRequest, key: "error.sms_binding_not_found"},
+	{target: smsreceivecontract.ErrProviderDisabled, code: response.CodeBadRequest, key: "error.sms_provider_disabled"},
 }
 
 var userOrderPreviewExtraErrorRules = []mappedError{
@@ -404,6 +409,10 @@ var guestOrderCommonErrorRules = []mappedError{
 	{target: manualform.ErrFieldInvalid, code: response.CodeBadRequest, key: "error.manual_form_field_invalid"},
 	{target: manualform.ErrTypeInvalid, code: response.CodeBadRequest, key: "error.manual_form_type_invalid"},
 	{target: manualform.ErrOptionInvalid, code: response.CodeBadRequest, key: "error.manual_form_option_invalid"},
+	{target: smsreceivecontract.ErrSMSQuantityLimitInvalid, code: response.CodeBadRequest, key: "error.sms_quantity_limit_invalid"},
+	{target: smsreceivecontract.ErrBindingNotFound, code: response.CodeBadRequest, key: "error.sms_binding_not_found"},
+	{target: smsreceivecontract.ErrSKUBindingNotFound, code: response.CodeBadRequest, key: "error.sms_binding_not_found"},
+	{target: smsreceivecontract.ErrProviderDisabled, code: response.CodeBadRequest, key: "error.sms_provider_disabled"},
 }
 
 var guestOrderPreviewExtraErrorRules = []mappedError{

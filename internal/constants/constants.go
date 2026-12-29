@@ -25,8 +25,29 @@ const (
 	FulfillmentTypeAuto        = "auto"
 	FulfillmentTypeManual      = "manual"
 	FulfillmentTypeUpstream    = "upstream"
+	FulfillmentTypeSMS         = "sms"
 	FulfillmentStatusPending   = "pending"
 	FulfillmentStatusDelivered = "delivered"
+)
+
+// 自动接码渠道状态与会话状态常量
+const (
+	SMSProviderStatusActive   = "active"
+	SMSProviderStatusDisabled = "disabled"
+
+	SMSSessionStatusPending     = "pending"
+	SMSSessionStatusWaitingCode = "waiting_code"
+	SMSSessionStatusSwitching   = "switching"
+	SMSSessionStatusCompleted   = "completed"
+	SMSSessionStatusExpired     = "expired"
+	SMSSessionStatusCanceled    = "canceled"
+	SMSSessionStatusFailed      = "failed"
+
+	SMSAttemptStatusActive    = "active"
+	SMSAttemptStatusCompleted = "completed"
+	SMSAttemptStatusCanceled  = "canceled"
+	SMSAttemptStatusExpired   = "expired"
+	SMSAttemptStatusFailed    = "failed"
 )
 
 // 支付状态常量

@@ -47,6 +47,8 @@ import {
   BadgeDollarSign,
   Bell,
   ImageIcon,
+  Smartphone,
+  MessageSquareText,
 } from 'lucide-vue-next'
 import { Menu } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
@@ -458,6 +460,18 @@ const navGroups = computed<NavGroup[]>(() => {
           to: '/api-credentials',
           icon: KeyRound,
           permission: 'GET:/admin/api-credentials',
+        },
+        {
+          label: t('admin.navItems.smsProviders'),
+          to: '/sms-providers',
+          icon: Smartphone,
+          permission: 'GET:/admin/sms/providers',
+        },
+        {
+          label: t('admin.navItems.smsSessions'),
+          to: '/sms-sessions',
+          icon: MessageSquareText,
+          permission: 'GET:/admin/sms/sessions',
         },
       ],
     },

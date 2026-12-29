@@ -533,8 +533,9 @@ const normalizeSKUsForSubmit = () => {
     }
 
     const isActive = Boolean(item.is_active)
-    const manualStockTotal = form.fulfillment_type === 'manual' ? toSafeStockTotal(item.manual_stock_total) : 0
-    const stockUnchanged = item.id > 0 && form.fulfillment_type === 'manual' && manualStockTotal === item.original_manual_stock_total
+    const usesManualStock = form.fulfillment_type === 'manual' || form.fulfillment_type === 'sms'
+    const manualStockTotal = usesManualStock ? toSafeStockTotal(item.manual_stock_total) : 0
+    const stockUnchanged = item.id > 0 && usesManualStock && manualStockTotal === item.original_manual_stock_total
     const specValues = normalizeSpecValues(item.spec_values)
     const skuAffiliateRate = parseOptionalRate(item.affiliate_rate_percent)
     if (skuAffiliateRate !== '' && !isValidAffiliateRate(skuAffiliateRate)) {
@@ -929,9 +930,11 @@ watch(
               <SelectContent>
                 <SelectItem value="manual">{{ t('admin.products.fulfillmentType.manual') }}</SelectItem>
                 <SelectItem value="auto">{{ t('admin.products.fulfillmentType.auto') }}</SelectItem>
+                <SelectItem value="sms">{{ t('admin.products.fulfillmentType.sms') }}</SelectItem>
               </SelectContent>
             </Select>
             <p v-if="editingIsMapped" class="mt-1 text-xs text-indigo-600">{{ t('admin.products.mappedFulfillmentLocked') }}</p>
+            <p v-else-if="form.fulfillment_type === 'sms'" class="mt-1 text-xs text-cyan-700">{{ t('admin.products.form.smsFulfillmentTip') }}</p>
           </div>
 
           <div class="col-span-1">
@@ -1067,7 +1070,7 @@ watch(
                   <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.products.form.skuCode') }}</label>
                   <Input v-model="sku.sku_code" :placeholder="t('admin.products.form.skuCodePlaceholder')" :disabled="editingIsMapped" />
                 </div>
-                <div :class="form.fulfillment_type === 'manual' ? 'md:col-span-1' : 'md:col-span-2'">
+                <div :class="(form.fulfillment_type === 'manual' || form.fulfillment_type === 'sms') ? 'md:col-span-1' : 'md:col-span-2'">
                   <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.products.form.skuSpec', { lang: getCurrentLangName() }) }}</label>
                   <Input v-model="sku.spec_values[currentLang]" :placeholder="t('admin.products.form.skuSpecPlaceholder')" :disabled="editingIsMapped" />
                 </div>
@@ -1080,7 +1083,7 @@ watch(
                   <Input v-model.number="sku.cost_price_amount" type="number" step="0.01" min="0" :placeholder="t('admin.products.form.skuCostPricePlaceholder')" :disabled="editingIsMapped" />
                   <p v-if="editingIsMapped" class="mt-1 text-xs text-muted-foreground">{{ t('admin.products.form.costPriceAutoFromUpstream') }}</p>
                 </div>
-                <div v-if="form.fulfillment_type === 'manual'" class="md:col-span-1">
+                <div v-if="form.fulfillment_type === 'manual' || form.fulfillment_type === 'sms'" class="md:col-span-1">
                   <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.products.form.skuManualStock') }}</label>
                   <Input v-model.number="sku.manual_stock_total" type="number" min="-1" :placeholder="t('admin.products.form.skuManualStockPlaceholder')" />
                 </div>

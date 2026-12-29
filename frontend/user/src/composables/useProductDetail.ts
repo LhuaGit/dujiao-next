@@ -227,7 +227,7 @@ export function useProductDetail(options: { onLoaded?: () => void } = {}) {
     if (sku?.stock_quantity_hidden === true || product.value?.stock_quantity_hidden === true) return false
     if (product.value?.fulfillment_type === 'auto') return true
     if (product.value?.fulfillment_type === 'upstream') return true
-    if (product.value?.fulfillment_type !== 'manual') return false
+    if (product.value?.fulfillment_type !== 'manual' && product.value?.fulfillment_type !== 'sms') return false
     const total = normalizeManualStockTotal(sku?.manual_stock_total)
     if (total === -1) return false
     return true
@@ -283,7 +283,9 @@ export function useProductDetail(options: { onLoaded?: () => void } = {}) {
   const quantityEffectiveLimit = computed(() => {
     const sku = selectedSku.value
     const available = skuAvailableStock(sku)
-    const productLimit = normalizeOptionalLimitNumber(product.value?.max_purchase_quantity)
+    const productLimit = product.value?.fulfillment_type === 'sms'
+      ? 1
+      : normalizeOptionalLimitNumber(product.value?.max_purchase_quantity)
     let limit: number | null = productLimit
     if (available !== null) {
       limit = limit === null ? available : Math.min(limit, available)

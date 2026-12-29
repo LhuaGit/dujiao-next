@@ -63,7 +63,7 @@
                         :class="item.fulfillmentType === 'auto' ? 'bg-success-soft text-success' : 'bg-secondary text-foreground/75'"
                       >
                         <Zap v-if="item.fulfillmentType === 'auto'" class="h-3 w-3 fill-current" aria-hidden="true" />
-                        {{ item.fulfillmentType === 'auto' ? t('products.fulfillmentType.auto') : t('products.fulfillmentType.manual') }}
+                        {{ item.fulfillmentType === 'auto' ? t('products.fulfillmentType.auto') : (item.fulfillmentType === 'sms' ? t('products.fulfillmentType.sms') : t('products.fulfillmentType.manual')) }}
                       </span>
                       <span class="inline-flex h-5 items-center rounded-[5px] bg-secondary px-1.5 font-medium text-muted-foreground">
                         {{ item.purchaseType === 'guest' ? t('productPurchase.guest') : t('productPurchase.member') }}

@@ -35,6 +35,10 @@ import (
 	reconciliationqueue "github.com/dujiao-next/internal/modules/reconciliation/infrastructure/queueadapter"
 	reconciliationupstream "github.com/dujiao-next/internal/modules/reconciliation/infrastructure/upstreamreader"
 	siteconnectionapp "github.com/dujiao-next/internal/modules/siteconnection/application"
+	smsreceiveapp "github.com/dujiao-next/internal/modules/smsreceive/application"
+	smsreceiveclientfactory "github.com/dujiao-next/internal/modules/smsreceive/infrastructure/clientfactory"
+	smsreceivegormstore "github.com/dujiao-next/internal/modules/smsreceive/infrastructure/gormstore"
+	smsreceiveorderreader "github.com/dujiao-next/internal/modules/smsreceive/infrastructure/orderreader"
 	broadcastapp "github.com/dujiao-next/internal/modules/telegram/broadcast/application"
 	notifyapp "github.com/dujiao-next/internal/modules/telegram/notify/application"
 	notifybotapi "github.com/dujiao-next/internal/modules/telegram/notify/infrastructure/botapi"
@@ -96,6 +100,17 @@ func (c *Container) initIntegrationServices() {
 		Queue:       downstreamQueue,
 		Deliverer:   downstreamcallbackclient.New(),
 	})
+	smsClients := smsreceiveclientfactory.New(c.Config.App.SecretKey)
+	c.SMSProviderService = smsreceiveapp.NewProviderService(c.SMSProviderRepo, c.SMSBindingRepo, smsClients)
+	c.SMSBindingService = smsreceiveapp.NewBindingService(c.SMSProviderRepo, c.SMSBindingRepo, smsreceivegormstore.NewCatalogSync(gormdb.DB))
+	c.SMSSessionService = smsreceiveapp.NewSessionService(
+		c.SMSProviderRepo,
+		c.SMSBindingRepo,
+		c.SMSSessionRepo,
+		smsreceiveorderreader.New(c.OrderStore),
+		smsreceivegormstore.NewOrderLifecycle(gormdb.DB, c.QueueClient, c.SettingService, c.Config.Email),
+		smsClients,
+	)
 	c.PaymentService = paymentapp.NewPaymentService(paymentapp.PaymentServiceOptions{
 		OrderStore:              c.OrderStore,
 		ProductRepo:             c.ProductRepo,
@@ -112,6 +127,7 @@ func (c *Container) initIntegrationServices() {
 		ExpireMinutes:           c.Config.Order.PaymentExpireMinutes,
 		AffiliateService:        c.AffiliateService,
 		NotificationService:     c.NotificationService,
+		SMSReceiveService:       c.SMSSessionService,
 		PaymentProviderRegistry: c.PaymentProviderRegistry,
 		ResellerAccounting:      c.ResellerAccountingLedger,
 	})

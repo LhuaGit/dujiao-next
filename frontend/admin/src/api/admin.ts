@@ -723,4 +723,22 @@ export const adminAPI = {
   updatePostCategory: (id: number, data: any) => api.put(`/admin/post-categories/${id}`, data),
   deletePostCategory: (id: number) => api.delete(`/admin/post-categories/${id}`),
   patchPostCategoryStatus: (id: number, is_active: boolean) => api.patch(`/admin/post-categories/${id}/status`, { is_active }),
+
+  // 自动接码管理
+  getSMSPresets: () => api.get('/admin/sms/presets'),
+  getSMSProviders: (params?: Record<string, unknown>) => api.get('/admin/sms/providers', { params }),
+  getSMSProvider: (id: number) => api.get(`/admin/sms/providers/${id}`),
+  createSMSProvider: (data: Record<string, unknown>) => api.post('/admin/sms/providers', data),
+  updateSMSProvider: (id: number, data: Record<string, unknown>) => api.put(`/admin/sms/providers/${id}`, data),
+  deleteSMSProvider: (id: number) => api.delete(`/admin/sms/providers/${id}`),
+  testSMSProvider: (id: number) => api.post(`/admin/sms/providers/${id}/test`),
+  getSMSProviderCountries: (id: number, params?: { service_code?: string }) => api.get(`/admin/sms/providers/${id}/countries`, { params }),
+  getSMSProductBinding: (productId: number) => api.get(`/admin/sms/products/${productId}/binding`),
+  upsertSMSProductBinding: (productId: number, data: Record<string, unknown>) => api.put(`/admin/sms/products/${productId}/binding`, data),
+  syncSMSProductCountrySKUs: (productId: number, data: { countries: Record<string, unknown>[] }) => api.post(`/admin/sms/products/${productId}/sync-skus`, data),
+  getSMSSessions: (params?: Record<string, unknown>) => api.get('/admin/sms/sessions', { params }),
+  getSMSSession: (id: number) => api.get(`/admin/sms/sessions/${id}`),
+  pollSMSSession: (id: number) => api.post(`/admin/sms/sessions/${id}/poll`),
+  retrySMSSession: (id: number) => api.post(`/admin/sms/sessions/${id}/retry`),
+  cancelSMSSession: (id: number) => api.post(`/admin/sms/sessions/${id}/cancel`),
 }

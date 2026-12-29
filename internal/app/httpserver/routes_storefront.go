@@ -21,6 +21,7 @@ import (
 	paymentcallbacktransport "github.com/dujiao-next/internal/modules/payment/transport/http/callback"
 	resellertransport "github.com/dujiao-next/internal/modules/reseller/transport/http/user"
 	publicconfigtransport "github.com/dujiao-next/internal/modules/settings/transport/http/public"
+	smsreceivetransport "github.com/dujiao-next/internal/modules/smsreceive/transport/http"
 	wallettransport "github.com/dujiao-next/internal/modules/wallet/transport/http"
 
 	"github.com/gin-gonic/gin"
@@ -67,10 +68,12 @@ func registerStorefrontRoutes(
 	guestReadRule middleware.RateLimitRule,
 	guestWriteRule middleware.RateLimitRule,
 	giftCardRedeemRule middleware.RateLimitRule,
+	smsUserRule middleware.RateLimitRule,
 ) {
 	storefront := apiV1.Group("")
 	storefront.Use(middleware.ResellerTenantMiddleware(c.ResellerDomainResolver))
 	affiliateHandler := affiliatebootstrap.NewStorefrontHandler(c)
+	smsStorefrontHandler := smsreceivetransport.NewStorefrontHandler(c.SMSSessionService)
 
 	// 公开接口
 	public := storefront.Group("/public")
@@ -91,6 +94,7 @@ func registerStorefrontRoutes(
 	{
 		ordertransport.RegisterGuestPreviewRoute(guestRead, orderPreviewHandler)
 		ordertransport.RegisterGuestReadRoutes(guestRead, guestOrderHandler)
+		smsreceivetransport.RegisterGuestReadRoutes(guestRead, smsStorefrontHandler)
 		paymenttransport.RegisterGuestLatestRoute(guestRead, paymentLatestHandler)
 	}
 	guestWrite := guest.Group("")
@@ -98,6 +102,7 @@ func registerStorefrontRoutes(
 	{
 		ordertransport.RegisterGuestCreateRoute(guestWrite, orderCreateHandler)
 		ordertransport.RegisterGuestCreateAndPayRoute(guestWrite, orderCreateHandler)
+		smsreceivetransport.RegisterGuestWriteRoutes(guestWrite, smsStorefrontHandler)
 		paymenttransport.RegisterGuestWriteRoutes(guestWrite, paymentWriteHandler)
 	}
 
@@ -149,6 +154,8 @@ func registerStorefrontRoutes(
 		ordertransport.RegisterUserPaymentChannelsRoute(user, userOrderHandler)
 		ordertransport.RegisterUserReadRoutes(user, userOrderHandler)
 		ordertransport.RegisterUserCancelRoute(user, userOrderHandler)
+		smsUser := user.Group("", middleware.RateLimitMiddleware(redisClient, smsUserRule, middleware.KeyByUserIDAndIP))
+		smsreceivetransport.RegisterUserRoutes(smsUser, smsStorefrontHandler)
 		paymenttransport.RegisterUserWriteRoutes(user, paymentWriteHandler)
 		paymenttransport.RegisterUserLatestRoute(user, paymentLatestHandler)
 		wallettransport.RegisterUserRoutes(user, userWalletHandler)

@@ -79,6 +79,12 @@
           </div>
         </div>
 
+        <SmsReceivePanel
+          :order="order"
+          mode="user"
+          @updated="debouncedLoadOrder()"
+        />
+
         <div v-if="order.children && order.children.length > 0"
           class="theme-float rounded-[22px] bg-card p-5 md:p-6">
           <h2 class="mb-4 text-[17px] font-bold">{{ t('orderDetail.childOrdersTitle') }}</h2>
@@ -438,6 +444,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import EmptyState from '../components/EmptyState.vue'
 import BreadcrumbNav from '../components/BreadcrumbNav.vue'
 import SmartImage from '../components/SmartImage.vue'
+import SmsReceivePanel from '../components/order/SmsReceivePanel.vue'
 import { useOrderDetail } from '../composables/useOrderDetail'
 
 const { t } = useI18n()

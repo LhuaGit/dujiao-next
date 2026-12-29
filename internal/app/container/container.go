@@ -76,6 +76,8 @@ import (
 	siteconnectionapp "github.com/dujiao-next/internal/modules/siteconnection/application"
 	siteconnectioncontract "github.com/dujiao-next/internal/modules/siteconnection/contract"
 	sitemapapp "github.com/dujiao-next/internal/modules/sitemap/application"
+	smsreceiveapp "github.com/dujiao-next/internal/modules/smsreceive/application"
+	smsreceivecontract "github.com/dujiao-next/internal/modules/smsreceive/contract"
 	broadcastapp "github.com/dujiao-next/internal/modules/telegram/broadcast/application"
 	broadcastcontract "github.com/dujiao-next/internal/modules/telegram/broadcast/contract"
 	uploadapp "github.com/dujiao-next/internal/modules/upload/application"
@@ -134,6 +136,9 @@ type Container struct {
 	MemberLevelPriceRepo   *memberlevelgormstore.PriceStore
 	MemberLevelUserRepo    memberlevelcontract.UserRepository
 	UserProductPriceRepo   *memberlevelgormstore.UserPriceStore
+	SMSProviderRepo        smsreceivecontract.ProviderStore
+	SMSBindingRepo         smsreceivecontract.BindingStore
+	SMSSessionRepo         smsreceivecontract.SessionStore
 
 	// Services
 	AuthzService                  *authz.Service
@@ -197,6 +202,9 @@ type Container struct {
 	AdProxyService                *adproxyapp.Service
 	OrderRiskControlService       *orderriskapp.Service
 	ComplianceService             *complianceapp.Service
+	SMSProviderService            *smsreceiveapp.ProviderService
+	SMSBindingService             *smsreceiveapp.BindingService
+	SMSSessionService             *smsreceiveapp.SessionService
 
 	PaymentProviderRegistry *paymentprovider.Registry
 }

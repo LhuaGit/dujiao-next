@@ -51,6 +51,13 @@ export const userOrderAPI = {
     detail: (orderNo: string, options?: any) => userApi.get(`/orders/${encodeURIComponent(orderNo)}`, options),
     cancel: (orderNo: string) => userApi.post(`/orders/${encodeURIComponent(orderNo)}/cancel`),
     downloadFulfillment: (orderNo: string) => userApi.get(`/orders/${encodeURIComponent(orderNo)}/fulfillment/download`, { blob: true }),
+    smsSessions: (orderNo: string) => userApi.get(`/orders/${encodeURIComponent(orderNo)}/sms-sessions`),
+    pollSMSSession: (orderNo: string, sessionId: number, options?: any) =>
+        userApi.post(`/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/poll`, {}, options),
+    switchSMSSession: (orderNo: string, sessionId: number) =>
+        userApi.post(`/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/switch`, {}),
+    cancelSMSSession: (orderNo: string, sessionId: number) =>
+        userApi.post(`/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/cancel`, {}),
 }
 
 export const guestOrderAPI = {
@@ -68,6 +75,22 @@ export const guestOrderAPI = {
     downloadFulfillment: (orderNo: string, params: GuestAuthInput) => {
         const request = withGuestAuth(params, { blob: true })
         return userApi.get(`/guest/orders/${encodeURIComponent(orderNo)}/fulfillment/download`, { ...request.options, params: request.payload })
+    },
+    smsSessions: (orderNo: string, params: GuestAuthInput) => {
+        const request = withGuestAuth(params)
+        return userApi.get(`/guest/orders/${encodeURIComponent(orderNo)}/sms-sessions`, { ...request.options, params: request.payload })
+    },
+    pollSMSSession: (orderNo: string, sessionId: number, data: GuestAuthInput, options?: any) => {
+        const request = withGuestAuth(data, options)
+        return userApi.post(`/guest/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/poll`, request.payload, request.options)
+    },
+    switchSMSSession: (orderNo: string, sessionId: number, data: GuestAuthInput) => {
+        const request = withGuestAuth(data)
+        return userApi.post(`/guest/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/switch`, request.payload, request.options)
+    },
+    cancelSMSSession: (orderNo: string, sessionId: number, data: GuestAuthInput) => {
+        const request = withGuestAuth(data)
+        return userApi.post(`/guest/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/cancel`, request.payload, request.options)
     },
     createPayment: (data: GuestAuthInput) => {
         const request = withGuestAuth(data)

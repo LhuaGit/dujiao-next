@@ -123,6 +123,7 @@ export function useGuestOrderDetail() {
   return {
     loading,
     order,
+    debouncedLoadOrder,
     authError,
     auth,
     showAuthForm,

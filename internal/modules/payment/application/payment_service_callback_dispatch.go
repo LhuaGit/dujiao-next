@@ -64,6 +64,43 @@ func (s *PaymentService) enqueueOrderPaidAsync(order *orderdomain.Order, payment
 		}
 	}
 
+	// 自动接码：支付成功后异步立即取号（不依赖 Redis 队列也能工作，且不阻塞支付回调响应）
+	if s.smsReceiveSvc != nil {
+		hasSMS := false
+		for _, item := range order.Items {
+			if strings.TrimSpace(item.FulfillmentType) == constants.FulfillmentTypeSMS {
+				hasSMS = true
+				break
+			}
+		}
+		if !hasSMS {
+			for i := range order.Children {
+				for _, item := range order.Children[i].Items {
+					if strings.TrimSpace(item.FulfillmentType) == constants.FulfillmentTypeSMS {
+						hasSMS = true
+						break
+					}
+				}
+				if hasSMS {
+					break
+				}
+			}
+		}
+		if hasSMS {
+			orderID := order.ID
+			orderNo := order.OrderNo
+			go func() {
+				if err := s.smsReceiveSvc.EnsureForOrder(orderID); err != nil {
+					log.Warnw("payment_enqueue_sms_receive_failed",
+						"order_id", orderID,
+						"order_no", orderNo,
+						"error", err,
+					)
+				}
+			}()
+		}
+	}
+
 	if s.queue == nil || !s.queue.Enabled() {
 		return
 	}

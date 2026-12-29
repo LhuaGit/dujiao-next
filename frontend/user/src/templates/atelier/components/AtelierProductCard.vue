@@ -157,7 +157,7 @@
             {{ categoryLabel }}
           </span>
           <span v-else class="text-[11px] font-semibold text-muted-foreground">
-            {{ product.fulfillment_type === 'auto' ? t('atelier.autoShort') : t('atelier.manualShort') }}
+            {{ product.fulfillment_type === 'auto' ? t('atelier.autoShort') : (product.fulfillment_type === 'sms' ? t('products.fulfillmentType.sms') : t('atelier.manualShort')) }}
           </span>
           <span
             v-if="flag"

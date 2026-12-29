@@ -560,7 +560,7 @@ const shouldEnforceSkuStock = (sku: any) => {
   if (sku?.stock_quantity_hidden === true || props.product?.stock_quantity_hidden === true) return false
   if (props.product?.fulfillment_type === 'auto') return true
   if (props.product?.fulfillment_type === 'upstream') return true
-  if (props.product?.fulfillment_type !== 'manual') return false
+  if (props.product?.fulfillment_type !== 'manual' && props.product?.fulfillment_type !== 'sms') return false
   const total = normalizeManualStockTotal(sku?.manual_stock_total)
   return total !== -1
 }
@@ -649,7 +649,9 @@ const skuDisplayText = (sku: any) => buildSkuDisplayText({
 const effectiveLimit = computed(() => {
   const sku = selectedSku.value
   const available = skuAvailableStock(sku)
-  const productLimit = normalizeOptionalLimitNumber(props.product?.max_purchase_quantity)
+  const productLimit = props.product?.fulfillment_type === 'sms'
+    ? 1
+    : normalizeOptionalLimitNumber(props.product?.max_purchase_quantity)
   let limit: number | null = productLimit
   if (available !== null) {
     limit = limit === null ? available : Math.min(limit, available)

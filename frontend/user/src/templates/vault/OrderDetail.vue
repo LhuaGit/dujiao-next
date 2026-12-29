@@ -46,6 +46,13 @@
         </div>
       </div>
 
+      <SmsReceivePanel
+        class="mb-[18px]"
+        :order="order"
+        mode="user"
+        @updated="debouncedLoadOrder()"
+      />
+
       <VaultOrderBody
         :order="order"
         variant="user"
@@ -61,6 +68,7 @@ import { useI18n } from 'vue-i18n'
 import { AlertCircle } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import SmsReceivePanel from '../../components/order/SmsReceivePanel.vue'
 import VaultOrderBody from './components/VaultOrderBody.vue'
 import { useOrderDetail } from '../../composables/useOrderDetail'
 

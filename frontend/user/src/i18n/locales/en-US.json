@@ -197,7 +197,8 @@
     },
     "fulfillmentType": {
       "manual": "Manual delivery",
-      "auto": "Auto fulfillment"
+      "auto": "Auto fulfillment",
+      "sms": "Auto SMS"
     },
     "filter": "Filter",
     "closeFilter": "Close filter",
@@ -1745,7 +1746,8 @@
     "instructionsTitle": "Usage instructions",
     "fulfillmentTypes": {
       "manual": "Manual",
-      "auto": "Auto"
+      "auto": "Auto",
+      "sms": "Auto SMS"
     },
     "fulfillmentStatuses": {
       "pending": "Pending",
@@ -1793,5 +1795,60 @@
     "authInvalid": "Credentials mismatch, please try again",
     "authSubmit": "Save and search",
     "authClear": "Clear saved info"
+  },
+  "smsReceive": {
+    "title": "Auto SMS Verification",
+    "subtitle": "Receive phone numbers and SMS verification codes in real time, with cooldown-protected number switching.",
+    "loading": "Loading SMS session...",
+    "preparing": "Assigning a phone number for your order, please wait...",
+    "expiresIn": "Time remaining",
+    "phoneLabel": "Assigned Phone Number",
+    "acquiringPhone": "Acquiring phone number...",
+    "codeLabel": "Verification Code Received",
+    "autoPollingHint": "Checking for incoming SMS automatically every 4 seconds. Enter the phone number above on the target service.",
+    "conservativePolicyHint": "You can switch or cancel after a {cooldown}s cooldown (up to {max} switches allowed).",
+    "manualRefundNotice": "This SMS session is inactive and balances are not auto-refunded. Please contact support with your order number for a manual refund.",
+    "status": {
+      "pending": "Acquiring",
+      "waiting_code": "Waiting for Code",
+      "switching": "Switching",
+      "completed": "Completed",
+      "expired": "Expired",
+      "canceled": "Canceled",
+      "failed": "Failed"
+    },
+    "actions": {
+      "refresh": "Refresh",
+      "copyPhone": "Copy Phone",
+      "copyCode": "Copy Code",
+      "copied": "Copied",
+      "pollNow": "Check Now",
+      "polling": "Checking...",
+      "switchNumber": "Switch Number ({remaining} left)",
+      "switchCooldown": "Switch in {seconds}s",
+      "switching": "Switching...",
+      "noSwitchesLeft": "No switches left",
+      "switchTitle": "Switch Phone Number",
+      "switchConfirm": "Cancel the current number and assign a new one? ({remaining} switches remaining. If a code has already arrived, it will be delivered instead of switching.)",
+      "cancelSession": "Cancel Session",
+      "cancelCooldown": "Cancel in {seconds}s",
+      "canceling": "Canceling...",
+      "cancelTitle": "Cancel SMS Session",
+      "cancelConfirm": "Canceling attempts to release the upstream number and marks this session invalid. No automatic refund is issued—please contact support for manual refunds."
+    },
+    "messages": {
+      "codeReceived": "Verification code received: {code}",
+      "stillWaiting": "No SMS received yet; auto-checking continues",
+      "switchSuccess": "Switched to new number: {phone}",
+      "cancelSuccess": "SMS session canceled. Contact support if you need a manual refund.",
+      "copied": "Copied to clipboard"
+    },
+    "errors": {
+      "loadFailed": "Failed to load SMS sessions",
+      "pollFailed": "Failed to check for verification code",
+      "switchFailed": "Failed to switch phone number",
+      "cancelFailed": "Failed to cancel SMS session",
+      "copyFailed": "Failed to copy, please copy manually"
+    }
   }
 }

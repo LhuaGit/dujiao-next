@@ -54,6 +54,14 @@
         </div>
       </div>
 
+      <SmsReceivePanel
+        class="mb-[18px]"
+        :order="order"
+        mode="guest"
+        :guest-auth="auth"
+        @updated="debouncedLoadOrder()"
+      />
+
       <VaultOrderBody
         :order="order"
         variant="guest"
@@ -70,13 +78,14 @@ import { AlertCircle } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import SmsReceivePanel from '../../components/order/SmsReceivePanel.vue'
 import VaultOrderBody from './components/VaultOrderBody.vue'
 import { useGuestOrderDetail } from '../../composables/useGuestOrderDetail'
 
 const { t } = useI18n()
 
 const {
-  order, authError, auth, viewState, handleAuthSubmit, clearAuth,
+  order, debouncedLoadOrder, authError, auth, viewState, handleAuthSubmit, clearAuth,
   fulfillmentDownloading, handleDownloadFulfillment,
   statusLabel, statusVariant, formatDate, formatMoney,
 } = useGuestOrderDetail()

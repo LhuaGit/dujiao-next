@@ -64,6 +64,7 @@ type PaymentService struct {
 	affiliateSvc            AffiliatePaymentLifecycle
 	notificationSvc         notificationcontract.NotificationEnqueuer
 	procurementSvc          ProcurementCreator
+	smsReceiveSvc           SMSReceiveCreator
 	downstreamCallbackSvc   DownstreamCallbackEnqueuer
 	memberLevelSvc          MemberLevelProgressor
 	paymentProviderRegistry paymentcontract.GatewayRegistry
@@ -77,6 +78,11 @@ type MemberLevelProgressor interface {
 
 type ProcurementCreator interface {
 	CreateForOrder(orderID uint) error
+}
+
+// SMSReceiveCreator 是支付成功后触发自动接码取号的最小端口。
+type SMSReceiveCreator interface {
+	EnsureForOrder(orderID uint) error
 }
 
 // DownstreamCallbackEnqueuer 是支付与交付上下文触发下游回调所需的最小端口。
@@ -125,6 +131,7 @@ type PaymentServiceOptions struct {
 	ExpireMinutes           int
 	AffiliateService        AffiliatePaymentLifecycle
 	NotificationService     notificationcontract.NotificationEnqueuer
+	SMSReceiveService       SMSReceiveCreator
 	PaymentProviderRegistry paymentcontract.GatewayRegistry
 	ResellerAccounting      resellerAccountingTransactions
 }
@@ -147,6 +154,7 @@ func NewPaymentService(opts PaymentServiceOptions) *PaymentService {
 		expireMinutes:           opts.ExpireMinutes,
 		affiliateSvc:            opts.AffiliateService,
 		notificationSvc:         opts.NotificationService,
+		smsReceiveSvc:           opts.SMSReceiveService,
 		paymentProviderRegistry: opts.PaymentProviderRegistry,
 		resellerAccounting:      opts.ResellerAccounting,
 	}
