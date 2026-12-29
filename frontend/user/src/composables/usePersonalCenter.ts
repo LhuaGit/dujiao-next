@@ -9,7 +9,7 @@ import { useUserProfileStore } from '../stores/userProfile'
 import type { PublicMemberLevel } from '../api'
 import { useLocalized } from './useProduct'
 import { formatSkuSpecValues } from '../utils/sku'
-import { filterVisiblePersonalSections } from '../utils/tenantFeature'
+import { filterVisiblePersonalSections, isPersonalSectionHidden } from '../utils/tenantFeature'
 
 export type PersonalSection = 'overview' | 'profile' | 'security' | 'orders' | 'wallet' | 'giftCard' | 'affiliate' | 'reseller' | 'api'
 
@@ -60,10 +60,14 @@ export function usePersonalCenter(sectionGetter: () => PersonalSection) {
     })
   })
   const currentSection = computed<PersonalSection>(() => {
-    if (sectionGetter() === 'reseller' && !canAccessResellerConsole.value) {
+    const section = sectionGetter()
+    if (isPersonalSectionHidden(section)) {
       return 'overview'
     }
-    return sectionGetter()
+    if (section === 'reseller' && !canAccessResellerConsole.value) {
+      return 'overview'
+    }
+    return section
   })
   const globalAlert = ref<PageAlert | null>(null)
 
@@ -75,6 +79,10 @@ export function usePersonalCenter(sectionGetter: () => PersonalSection) {
   })
 
   const switchSection = (section: PersonalSection) => {
+    if (isPersonalSectionHidden(section)) {
+      router.push(sectionRouteMap.overview)
+      return
+    }
     router.push(sectionRouteMap[section])
   }
 
