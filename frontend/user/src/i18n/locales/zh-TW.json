@@ -1945,8 +1945,8 @@
       "step2Item1Title": "全選並複製取得頁的完整內容",
       "step2Item1Desc": "在剛開啟的 session 頁面按 Ctrl + A（Mac 按 ⌘ + A）全選，再按 Ctrl + C（或 ⌘ + C）完整複製以 {'{'} 開頭、{'}'} 結尾的全部文字。",
       "step2Item2Title": "付款後在「訂單詳情頁」提交 Session 進入排隊",
-      "step2Item2Desc": "購買 ChatGPT 系列商品付款成功後，開啟「我的訂單」或「遊客查單」進入訂單詳情，貼上登入資訊提交；系統將安全保存在後台並顯示「排隊中」。",
-      "step2Item3Title": "等待專員儲值完成後重新登入核驗",
+      "step2Item2Desc": "購買 ChatGPT 系列商品付款成功後，開啟「我的訂單」或「遊客查單」進入訂單詳情，貼上登入資訊提交，系統將自動排隊儲值，請耐心等候。",
+      "step2Item3Title": "等待儲值完成後重新登入核驗",
       "step2Item3Desc": "訂單狀態變為「已交付」後，重新整理或登出重登 ChatGPT → 設定 → 訂閱，確認所購方案已生效（30 天質保自實際開通之日起算）。",
       "backStep1": "返回第 1 步",
       "openOrdersBtn": "查看我的訂單",
@@ -1995,7 +1995,7 @@
       "items": {
         "delivery": {
           "q": "付款後會員怎麼到帳？需要提供帳號密碼嗎？",
-          "a": "不需要帳號密碼。付款成功後進入「訂單詳情頁」，依本頁指引取得並提交 ChatGPT 登入資訊（Session），後台將安全保存並顯示「排隊中」，專員依序為你本人帳號完成官方直充，不換號、不共享。"
+          "a": "不需要帳號密碼。付款成功後進入「訂單詳情頁」，依本頁指引取得並提交 ChatGPT 登入資訊（Session），提交後系統自動排隊儲值，請耐心等候，直接開通到你本人帳號，不換號、不共享。"
         },
         "warranty": {
           "q": "官方直充質保多久？掉訂閱或封號怎麼售後？",
@@ -2029,7 +2029,7 @@
       "planLabel": "目前方案",
       "subUntilLabel": "原訂閱到期",
       "expiresLabel": "憑證有效至",
-      "freePlanHint": "目前為 Free 免費版帳號，可直接購買 ChatGPT 系列方案；付款後在訂單詳情頁提交此登入資訊即可進入人工儲值排隊。",
+      "freePlanHint": "目前為 Free 免費版帳號，可直接購買 ChatGPT 系列方案；付款後在訂單詳情頁提交此登入資訊，即可自動排隊儲值。",
       "paidPlanHint": "目前帳號已有生效中的 {plan} 方案；建議確認到期時間後再下單，或聯繫客服確認升級方案。",
       "unknownPlanHint": "已識別登入憑證，但未讀到明確方案欄位，建議在 ChatGPT 設定中核對目前訂閱狀態。",
       "plans": {
@@ -2053,8 +2053,8 @@
     }
   },
   "orderChatgptSession": {
-    "title": "ChatGPT 人工直充 · 提交登入資訊",
-    "subtitle": "付款後在本頁提交目標帳號的 ChatGPT 登入資訊（Session），後台安全保存並自動進入儲值排隊",
+    "title": "ChatGPT 會員直充 · 提交登入資訊",
+    "subtitle": "付款後在本頁提交目標帳號的 ChatGPT 登入資訊（Session），提交後自動排隊儲值，請耐心等候",
     "viewGuide": "取得教學",
     "statusPending": "待提交登入資訊",
     "statusQueued": "排隊中",
@@ -2062,13 +2062,13 @@
     "step1Link": "1. 開啟 ChatGPT 登入",
     "step2Link": "2. 開啟取得頁",
     "textareaPlaceholder": "請貼上 chatgpt.com/api/auth/session 頁面複製的完整 JSON 內容（系統將自動識別帳號信箱與目前方案）...",
-    "securityNote": "提交後將安全保存在後台供專員人工儲值，前台頁面不回顯原始 Token。",
+    "securityNote": "提交後僅用於本次方案直充，前台頁面不回顯原始 Token。",
     "submitBtn": "提交並進入排隊",
     "submitting": "正在提交...",
-    "submitSuccess": "登入資訊已提交，訂單已進入人工儲值排隊",
+    "submitSuccess": "登入資訊已提交，正在自動排隊儲值，請耐心等候",
     "submitFailed": "提交失敗，請檢查登入資訊格式後重試",
-    "queuedTitle": "已進入人工儲值佇列 · 排隊中",
-    "queuedDesc": "我們已安全保存您的 ChatGPT 登入資訊，專員將依排隊順序盡快為您的帳號開通方案，請留意本頁狀態變化，無需重複下單。",
+    "queuedTitle": "正在自動排隊儲值 · 排隊中",
+    "queuedDesc": "已收到您的兌換請求，系統將依佇列順序為您自動排隊儲值，請耐心等候並留意本頁狀態變化，無需重複下單。",
     "submittedAtLabel": "提交時間",
     "resubmitHint": "如果在發貨前發現填錯帳號或 Session 即將過期，可重新提交覆蓋。",
     "resubmitBtn": "重新提交 / 更換帳號",

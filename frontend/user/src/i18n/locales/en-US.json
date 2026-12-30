@@ -1945,7 +1945,7 @@
       "step2Item1Title": "Select all and copy the complete JSON",
       "step2Item1Desc": "Press Ctrl + A (⌘ + A on Mac) then Ctrl + C (or ⌘ + C) on the session page so you capture everything from {'{'} to {'}'}.",
       "step2Item2Title": "Submit Session in your paid order to join the queue",
-      "step2Item2Desc": "After paying for a ChatGPT Series product, open My Orders or Guest Orders, paste your session JSON in the order detail page, and submit. It is stored securely for our team and immediately shows In Queue.",
+      "step2Item2Desc": "After paying for a ChatGPT Series product, open My Orders or Guest Orders, paste your session JSON in the order detail page, and submit. Your top-up will enter the automatic recharge queue—please wait patiently.",
       "step2Item3Title": "Sign back in to ChatGPT once delivered",
       "step2Item3Desc": "When your order shows Delivered, refresh or re-login to ChatGPT → Settings → Subscription to verify your active plan (30-day warranty starts from activation).",
       "backStep1": "Back to Step 1",
@@ -1995,7 +1995,7 @@
       "items": {
         "delivery": {
           "q": "How is my ChatGPT membership delivered? Do you need my password?",
-          "a": "Never. After paying, open your order detail page and submit your ChatGPT Session JSON following this guide. Your session is saved securely, the order immediately enters the fulfillment queue (In Queue), and our team activates the plan on your own account without sharing passwords."
+          "a": "Never. After paying, open your order detail page and submit your ChatGPT Session JSON following this guide. Your order will automatically queue for top-up—please wait patiently while your plan is activated directly on your own account without sharing passwords."
         },
         "warranty": {
           "q": "What does the 30-day warranty cover, and how do refunds work?",
@@ -2029,7 +2029,7 @@
       "planLabel": "Current Plan",
       "subUntilLabel": "Current Plan Ends",
       "expiresLabel": "Session Valid Until",
-      "freePlanHint": "This is a Free account and ready for ChatGPT direct top-up. After paying, submit this session in your order detail page to enter the fulfillment queue.",
+      "freePlanHint": "This is a Free account and ready for ChatGPT direct top-up. After paying, submit this session on your order detail page to enter the automatic top-up queue.",
       "paidPlanHint": "This account already has an active {plan} plan. Check its end date before ordering, or contact support for upgrade guidance.",
       "unknownPlanHint": "Valid login detected, but no explicit plan field was found. Check your subscription status inside ChatGPT Settings.",
       "plans": {
@@ -2053,8 +2053,8 @@
     }
   },
   "orderChatgptSession": {
-    "title": "ChatGPT Manual Direct Top-Up · Submit Session",
-    "subtitle": "Submit your target ChatGPT session JSON after payment—saved securely for our team and queued for activation",
+    "title": "ChatGPT Direct Top-Up · Submit Session",
+    "subtitle": "Submit your target ChatGPT session JSON after payment—your order will automatically queue for top-up, please wait patiently",
     "viewGuide": "How to Get Session",
     "statusPending": "Awaiting Session",
     "statusQueued": "In Queue",
@@ -2062,13 +2062,13 @@
     "step1Link": "1. Open ChatGPT Login",
     "step2Link": "2. Open Session Page",
     "textareaPlaceholder": "Paste the complete JSON from chatgpt.com/api/auth/session (account email and current plan will be detected automatically)...",
-    "securityNote": "Saved securely for fulfillment operators; the raw token is never echoed back on the storefront.",
+    "securityNote": "Used solely for this subscription top-up; the raw token is never echoed back on the storefront.",
     "submitBtn": "Submit & Join Queue",
     "submitting": "Submitting...",
-    "submitSuccess": "Session submitted—your order is now queued for fulfillment",
+    "submitSuccess": "Session submitted—your order is now automatically queued for top-up, please wait patiently",
     "submitFailed": "Submission failed; check your session JSON and try again",
-    "queuedTitle": "In Manual Fulfillment Queue",
-    "queuedDesc": "Your ChatGPT session has been saved securely. Our team will activate your subscription in queue order—watch this page for updates without placing duplicate orders.",
+    "queuedTitle": "Auto Top-Up Queued · In Queue",
+    "queuedDesc": "Your redemption request has been received and is automatically queued for top-up. Please wait patiently and watch this page for updates without placing duplicate orders.",
     "submittedAtLabel": "Submitted At",
     "resubmitHint": "Submitted the wrong account or expiring session before delivery? You can replace it below.",
     "resubmitBtn": "Resubmit / Switch Account",

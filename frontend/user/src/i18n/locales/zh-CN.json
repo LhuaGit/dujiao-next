@@ -1945,8 +1945,8 @@
       "step2Item1Title": "全选并复制获取页的完整内容",
       "step2Item1Desc": "在刚打开的 session 页面按 Ctrl + A（Mac 按 ⌘ + A）全选，再按 Ctrl + C（或 ⌘ + C）完整复制以 {'{'} 开头、{'}'} 结尾的全部文本。",
       "step2Item2Title": "付款后在「订单详情页」提交 Session 进入排队",
-      "step2Item2Desc": "购买 ChatGPT 系列商品付款成功后，打开「我的订单」或「游客查单」进入订单详情，粘贴登录信息提交；系统将安全保存在后台并展示「排队中」。",
-      "step2Item3Title": "等待专员充值完成后重新登录核验",
+      "step2Item2Desc": "购买 ChatGPT 系列商品付款成功后，打开「我的订单」或「游客查单」进入订单详情，粘贴登录信息提交，系统将自动排队充值，请耐心等候。",
+      "step2Item3Title": "等待充值完成后重新登录核验",
       "step2Item3Desc": "订单状态变为「已交付」后，刷新或退出重登 ChatGPT → 设置 → 订阅，确认所购套餐已生效（30 天质保自实际开通之日起算）。",
       "backStep1": "返回第 1 步",
       "openOrdersBtn": "查看我的订单",
@@ -1995,7 +1995,7 @@
       "items": {
         "delivery": {
           "q": "付款后会员怎么到账？需要提供账号密码吗？",
-          "a": "不需要账号密码。付款成功后进入「订单详情页」，按本页指引获取并提交 ChatGPT 登录信息（Session），后台将安全保存并显示「排队中」，专员按顺序为你本人账号完成官方直充，不换号、不共享。"
+          "a": "不需要账号密码。付款成功后进入「订单详情页」，按本页指引获取并提交 ChatGPT 登录信息（Session），提交后系统自动排队充值，请耐心等候，直接开通到你本人账号，不换号、不共享。"
         },
         "warranty": {
           "q": "官方直充质保多久？掉订阅或封号怎么售后？",
@@ -2029,7 +2029,7 @@
       "planLabel": "当前套餐",
       "subUntilLabel": "原订阅到期",
       "expiresLabel": "凭证有效至",
-      "freePlanHint": "当前为 Free 免费版账号，可直接购买 ChatGPT 系列套餐；付款后在订单详情页提交此登录信息即可进入人工充值排队。",
+      "freePlanHint": "当前为 Free 免费版账号，可直接购买 ChatGPT 系列套餐；付款后在订单详情页提交此登录信息，即可自动排队充值。",
       "paidPlanHint": "当前账号已有生效中的 {plan} 套餐；建议确认到期时间后再下单，或联系客服确认升级方案。",
       "unknownPlanHint": "已识别登录凭证，但未读到明确套餐字段，建议在 ChatGPT 设置中核对当前订阅状态。",
       "plans": {
@@ -2053,8 +2053,8 @@
     }
   },
   "orderChatgptSession": {
-    "title": "ChatGPT 人工直充 · 提交登录信息",
-    "subtitle": "付款后在本页提交目标账号的 ChatGPT 登录信息（Session），后台安全保存并自动进入充值排队",
+    "title": "ChatGPT 会员直充 · 提交登录信息",
+    "subtitle": "付款后在本页提交目标账号的 ChatGPT 登录信息（Session），提交后自动排队充值，请耐心等候",
     "viewGuide": "获取教程",
     "statusPending": "待提交登录信息",
     "statusQueued": "排队中",
@@ -2062,13 +2062,13 @@
     "step1Link": "1. 打开 ChatGPT 登录",
     "step2Link": "2. 打开获取页",
     "textareaPlaceholder": "请粘贴 chatgpt.com/api/auth/session 页面复制的完整 JSON 内容（系统将自动识别账号邮箱与当前套餐）...",
-    "securityNote": "提交后将安全保存在后台供专员人工充值，前台页面不回显原始 Token。",
+    "securityNote": "提交后仅用于本次套餐直充，前台页面不回显原始 Token。",
     "submitBtn": "提交并进入排队",
     "submitting": "正在提交...",
-    "submitSuccess": "登录信息已提交，订单已进入人工充值排队",
+    "submitSuccess": "登录信息已提交，正在自动排队充值，请耐心等候",
     "submitFailed": "提交失败，请检查登录信息格式后重试",
-    "queuedTitle": "已进入人工充值队列 · 排队中",
-    "queuedDesc": "我们已安全保存您的 ChatGPT 登录信息，专员将按排队顺序尽快为您的账号开通套餐，请留意本页状态变化，无需重复下单。",
+    "queuedTitle": "正在自动排队充值 · 排队中",
+    "queuedDesc": "已收到您的兑换请求，系统将按队列顺序为您自动排队充值，请耐心等候并留意本页状态变化，无需重复下单。",
     "submittedAtLabel": "提交时间",
     "resubmitHint": "如果在发货前发现填错账号或 Session 即将过期，可重新提交覆盖。",
     "resubmitBtn": "重新提交 / 更换账号",
