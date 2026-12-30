@@ -36,6 +36,15 @@ type UserOrderQuery interface {
 	GetOrderByUserOrderNoForTenant(tenant reseller.TenantContext, orderNo string, userID uint) (*orderdomain.Order, error)
 	GetAnyOrderByUserOrderNoForTenant(tenant reseller.TenantContext, orderNo string, userID uint) (*orderdomain.Order, error)
 	CancelOrder(orderID uint, userID uint) (*orderdomain.Order, error)
+	ResolveChatGPTSessionEligibleProductIDs(order *orderdomain.Order) map[uint]bool
+	SubmitChatGPTSessionForUser(tenant reseller.TenantContext, orderNo string, userID uint, childOrderNo string, itemIndex int, rawSession string) (*orderdomain.Order, error)
+}
+
+// SubmitChatGPTSessionRequest 买家在订单详情提交 ChatGPT Session 的请求体。
+type SubmitChatGPTSessionRequest struct {
+	ChildOrderNo string `json:"child_order_no"`
+	ItemIndex    *int   `json:"item_index"`
+	SessionJSON  string `json:"session_json" binding:"required"`
 }
 
 // AvailablePaymentChannelFilter 可用支付渠道过滤。
@@ -167,7 +176,71 @@ func (h *UserHandler) GetOrderByOrderNo(c *gin.Context) {
 	orderDetail := orderpresenter.NewOrderDetailTruncated(order)
 	enrichOrderWithAllowedChannels(h.payments, order, &orderDetail)
 	enrichOrderWithRefundRecords(h.refunds, order, &orderDetail)
+	orderpresenter.EnrichOrderDetailWithChatGPTSession(order, &orderDetail, h.orders.ResolveChatGPTSessionEligibleProductIDs(order))
 	response.Success(c, orderDetail)
+}
+
+// SubmitChatGPTSession 会员在已支付的 ChatGPT 系列人工发货订单详情中提交 Session，保存后台并进入排队中。
+func (h *UserHandler) SubmitChatGPTSession(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	orderNo := strings.TrimSpace(c.Param("order_no"))
+	if orderNo == "" {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_item_invalid", nil)
+		return
+	}
+	var req SubmitChatGPTSessionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	itemIndex := -1
+	if req.ItemIndex != nil {
+		itemIndex = *req.ItemIndex
+	}
+	updated, err := h.orders.SubmitChatGPTSessionForUser(
+		tenantFromRequest(c),
+		orderNo,
+		uid,
+		strings.TrimSpace(req.ChildOrderNo),
+		itemIndex,
+		req.SessionJSON,
+	)
+	if err != nil {
+		respondChatGPTSessionError(c, err, false)
+		return
+	}
+
+	orderDetail := orderpresenter.NewOrderDetailTruncated(updated)
+	enrichOrderWithAllowedChannels(h.payments, updated, &orderDetail)
+	enrichOrderWithRefundRecords(h.refunds, updated, &orderDetail)
+	orderpresenter.EnrichOrderDetailWithChatGPTSession(updated, &orderDetail, h.orders.ResolveChatGPTSessionEligibleProductIDs(updated))
+	response.Success(c, orderDetail)
+}
+
+func respondChatGPTSessionError(c *gin.Context, err error, guest bool) {
+	switch {
+	case errors.Is(err, ErrOrderNotFound):
+		ginutil.RespondError(c, response.CodeNotFound, "error.order_not_found", nil)
+	case errors.Is(err, ErrGuestOrderNotFound):
+		ginutil.RespondError(c, response.CodeNotFound, "error.guest_order_not_found", nil)
+	case errors.Is(err, ErrChatGPTSessionInvalid):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.chatgpt_session_invalid", nil)
+	case errors.Is(err, ErrChatGPTSessionExpired):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.chatgpt_session_expired", nil)
+	case errors.Is(err, ErrChatGPTSessionNotEligible):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.chatgpt_session_not_eligible", nil)
+	case errors.Is(err, ErrChatGPTSessionOrderLocked):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.chatgpt_session_order_locked", nil)
+	default:
+		if guest {
+			ginutil.RespondError(c, response.CodeInternal, "error.order_update_failed", err)
+			return
+		}
+		ginutil.RespondError(c, response.CodeInternal, "error.order_update_failed", err)
+	}
 }
 
 // DownloadFulfillment 下载订单交付内容（登录用户）

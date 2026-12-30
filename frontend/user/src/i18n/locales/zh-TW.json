@@ -48,6 +48,7 @@
   "nav": {
     "home": "首頁",
     "products": "商品中心",
+    "guide": "使用指南",
     "blog": "部落格",
     "notice": "公告",
     "about": "關於"
@@ -1819,6 +1820,7 @@
     "phoneLabel": "目前接碼手機號",
     "phoneTip": "請將號碼填入目標平台觸發簡訊（注意核對國家區號，避免重複填寫區號）。",
     "acquiringPhone": "正在分配手機號...",
+    "phoneNotAssigned": "暫未分配到號碼",
     "codeLabel": "已收到簡訊驗證碼",
     "waitingCodeTitle": "等待簡訊驗證碼到達",
     "waitingCodeDesc": "系統每 4 秒自動查詢最新簡訊，也可隨時點擊右側按鈕立即拉取",
@@ -1877,6 +1879,201 @@
       "switchFailed": "換號失敗，請稍後重試",
       "cancelFailed": "取消失敗，請稍後重試",
       "copyFailed": "複製失敗，請手動複製"
+    },
+    "sessionErrors": {
+      "upstream_temporarily_unavailable": "原因：接碼通道暫時繁忙或維護中，未能成功分配號碼。",
+      "no_numbers_available": "原因：目前通道及備用地區暫時無可用號碼。",
+      "early_cancel_denied": "原因：目前號碼仍在最短持有期內，暫不支援提前取消。",
+      "cancel_refused": "原因：目前號碼暫時無法取消釋放。",
+      "unknown": "原因：接碼通道請求異常，暫未能繼續處理。"
     }
+  },
+  "guide": {
+    "seoTitle": "使用指南與質保保障",
+    "seoDescription": "ChatGPT 登入資訊（Session）兩步取得教學、30 天訂閱質保與非個人違規封號全額退款政策、自動簡訊接碼指引與購前常見問題。",
+    "navLabel": "使用指南快速跳轉",
+    "supportShort": "客服",
+    "supportButton": "聯繫客服",
+    "supportPopoverTitle": "選擇聯繫方式",
+    "copyShort": "複製",
+    "contactCopied": "聯繫方式已複製到剪貼簿",
+    "sections": {
+      "session": "取得登入資訊",
+      "warranty": "質保與售後保障",
+      "sms": "簡訊接碼指引",
+      "faq": "常見問題"
+    },
+    "trustBanner": {
+      "ariaLabel": "商品質保與使用指南",
+      "headline": "官方正規管道儲值，質保 30 天不掉訂閱，非個人違規封號全額退款",
+      "subline": "本人帳號直充 · 不換號不共享 · 無需提供帳號密碼",
+      "cta": "為什麼可以放心",
+      "guideCardTitle": "ChatGPT 儲值與接碼指南",
+      "guideCardDesc": "先登入再取資訊 · 2 步完成"
+    },
+    "trustModal": {
+      "title": "為什麼可以放心",
+      "subtitle": "每一項售後承諾、操作邊界與自行核對方式，全部透明寫明",
+      "viewGuide": "查看完整使用指南",
+      "gotIt": "我知道了"
+    },
+    "session": {
+      "stepBadge": "第 {current} 步，共 {total} 步",
+      "tabStep1": "1. 取登入資訊",
+      "tabStep2": "2. 偵測方案與兌換",
+      "step1Heading": "先登入，再取登入資訊",
+      "step1Subtitle": "先確認這個帳號能正常開啟 ChatGPT；如升級現有方案或新開通，請登入準備儲值的目標帳號。",
+      "sub1Title": "先在這個瀏覽器登入 ChatGPT",
+      "sub1Desc": "要登入的是準備升級或儲值的那個帳號",
+      "openLoginBtn": "開啟 ChatGPT 登入",
+      "sub2Title": "登入好了，再開啟取得頁",
+      "sub2Desc": "剛登入過，拿到的登入資訊才是最新的。滿屏看不懂的字是正常的。",
+      "openSessionBtn": "開啟取得頁",
+      "loginFirstTip": "還沒登入的，先點上面登入",
+      "copyLink": "複製連結",
+      "linkCopied": "已複製連結",
+      "copiedToast": "取得頁連結已複製，請貼到已登入 ChatGPT 的瀏覽器開啟",
+      "copyFailed": "複製失敗，請手動複製",
+      "whatIsThis": "這是什麼？安全嗎？",
+      "safetyTitle": "什麼是登入資訊（Session）？安全嗎？",
+      "safetyPoint1": "登入資訊是你本次登入 ChatGPT 的臨時會話憑證，不是帳號密碼，僅用於核對信箱並為目前帳號開通會員。",
+      "safetyPoint2": "我們絕不會向你索要 ChatGPT 密碼或登入驗證碼，也無需更換帳號或與他人共享。",
+      "safetyPoint3": "請只在官方發貨指引的專用儲值入口提交登入資訊，切勿在普通聊天中發給他人或公開分享。",
+      "goStep2": "已複製，去偵測目前方案",
+      "step2Heading": "偵測目前帳號方案，付款後在訂單頁提交排隊",
+      "step2Subtitle": "將剛複製的 Session 貼到下方即可在本機自動偵測帳號信箱與目前方案（Free / Go / Plus / Pro 等）；真正兌換方案時請在付款後的訂單詳情頁提交。",
+      "step2Item1Title": "全選並複製取得頁的完整內容",
+      "step2Item1Desc": "在剛開啟的 session 頁面按 Ctrl + A（Mac 按 ⌘ + A）全選，再按 Ctrl + C（或 ⌘ + C）完整複製以 {'{'} 開頭、{'}'} 結尾的全部文字。",
+      "step2Item2Title": "付款後在「訂單詳情頁」提交 Session 進入排隊",
+      "step2Item2Desc": "購買 ChatGPT 系列商品付款成功後，開啟「我的訂單」或「遊客查單」進入訂單詳情，貼上登入資訊提交；系統將安全保存在後台並顯示「排隊中」。",
+      "step2Item3Title": "等待專員儲值完成後重新登入核驗",
+      "step2Item3Desc": "訂單狀態變為「已交付」後，重新整理或登出重登 ChatGPT → 設定 → 訂閱，確認所購方案已生效（30 天質保自實際開通之日起算）。",
+      "backStep1": "返回第 1 步",
+      "openOrdersBtn": "查看我的訂單",
+      "browseProductsBtn": "去查看方案"
+    },
+    "warranty": {
+      "sectionTitle": "放心用，透明核對",
+      "sectionSubtitle": "把服務怎麼做、售後怎麼兜底以及你怎麼自己驗證，全都提前寫清楚。",
+      "gpt": {
+        "title": "ChatGPT 會員官方直充保障",
+        "headline": "官方正規管道儲值，質保 30 天不掉訂閱，非個人違規封號全額退款",
+        "card1Title": "本人帳號 · 不換號不共享",
+        "card2Title": "無需密碼 · 憑證更安心",
+        "card3Title": "30 天質保 · 全額退款兜底",
+        "point1": "會員直接開通到你自己的 ChatGPT 帳號，保留全部對話紀錄與設定，不拼車、不共享。",
+        "point2": "全流程無需提供帳號密碼或驗證碼，僅使用當次登入資訊（Session）完成自助儲值。",
+        "point3": "開通後 30 天內若訂閱提前失效，或非個人違規使用導致的封號，憑訂單號與截圖核實後依原付款方式全額退款。",
+        "verify": "你可以自己核對：開通後進入 ChatGPT → 設定 → 訂閱，即可看到官方訂閱狀態；遇掉訂閱或異常封號請遮擋隱私後攜帶訂單號聯繫客服。",
+        "exception": "說明：因個人違規使用導致的封禁（如多人共享同一帳號、違反 OpenAI 使用規定）或超出 30 天質保期不在保障範圍內，以 OpenAI 官方通知為準。"
+      },
+      "sms": {
+        "title": "自動簡訊接碼保障",
+        "point1": "每筆訂單分配專屬臨時手機號，不與他人共用，付款後直接在訂單頁即時查看號碼與驗證碼。",
+        "point2": "未收到簡訊可在冷卻後免費換號（最多 6 次）；同一國家連續多次無果系統將自動切換至高成功率備用國家。",
+        "point3": "如遇通道異常或會話逾時，請攜帶訂單號聯繫客服人工核對處理；註冊後建議盡快開啟驗證器（2FA）。"
+      },
+      "order": {
+        "title": "一單一結 · 自動發貨與查單",
+        "desc": "全站商品均按單結算，付款後自動發卡或即時拉起接碼會話，無需大額預存。登入會員下單自動歸檔，遊客下單也可憑訂單號與查單密碼隨時查詢進度與憑證。"
+      }
+    },
+    "sms": {
+      "title": "自動簡訊接碼怎麼用？",
+      "subtitle": "付款後全程在本站訂單頁完成取號、收碼與換號，無需跳轉第三方接碼站。",
+      "step1Title": "選擇檔位下單付款",
+      "step1Desc": "挑選「高性價比」或「高品質」檔位付款，系統自動從高成功率通道分配專屬手機號。",
+      "step2Title": "複製號碼並等待自動收碼",
+      "step2Desc": "將訂單頁顯示的手機號填入目標平台觸發簡訊，頁面每 4 秒自動重新整理驗證碼，也可手動點擊拉取。",
+      "step3Title": "逾時一鍵換號 · 綁定 2FA",
+      "step3Desc": "若冷卻後仍未收到簡訊可免費換號（連續多次未收碼自動切換備用國家）；驗證通過後建議盡快綁定 2FA 驗證器。"
+    },
+    "faq": {
+      "title": "購前常見問題",
+      "subtitle": "下單前最常被問到的幾個問題，先看清楚再買更放心。",
+      "allGuide": "全部使用指南",
+      "items": {
+        "delivery": {
+          "q": "付款後會員怎麼到帳？需要提供帳號密碼嗎？",
+          "a": "不需要帳號密碼。付款成功後進入「訂單詳情頁」，依本頁指引取得並提交 ChatGPT 登入資訊（Session），後台將安全保存並顯示「排隊中」，專員依序為你本人帳號完成官方直充，不換號、不共享。"
+        },
+        "warranty": {
+          "q": "官方直充質保多久？掉訂閱或封號怎麼售後？",
+          "a": "官方正規管道儲值，自實際開通之日起質保 30 天不掉訂閱。30 天內若訂閱提前失效，或非個人違規使用導致的封號（以 OpenAI 官方通知為準），請保留訂單號和遮擋隱私後的狀態截圖聯繫客服，核實後依原付款方式全額退款。"
+        },
+        "sessionSecurity": {
+          "q": "取得登入資訊（Session）安全嗎？為什麼滿屏都是程式碼？",
+          "a": "安全。chatgpt.com/api/auth/session 回傳的是標準 JSON 格式的當次登入憑證，滿屏英文和字元屬於正常現象。它不是密碼，僅用於核對信箱並完成本次直充；請只在專用儲值入口貼上，切勿發給無關人員。"
+        },
+        "existingPlan": {
+          "q": "帳號已經有會員還能買嗎？到期後怎麼續費？",
+          "a": "若帳號目前仍有生效中的官方訂閱，建議先取消自動續訂，等原訂閱到期恢復免費版後再下單直充（或先諮詢客服確認升級規則）。每筆訂單均為一次性付款，到期後不會自動扣費，需要時再來下單即可。"
+        },
+        "smsSwitch": {
+          "q": "簡訊接碼一直收不到驗證碼怎麼辦？可以換號嗎？",
+          "a": "可以。取號後系統每 4 秒自動查詢驗證碼；若冷卻期滿仍未收到簡訊或號碼被攔截，可點擊「更換號碼」免費換新號（最多 6 次），同一國家連續多次無果時系統會自動切換到高成功率備用國家。"
+        },
+        "guestOrder": {
+          "q": "沒註冊直接買的遊客訂單，換裝置後怎麼找回？",
+          "a": "下單時請妥善保存訂單號、下單信箱和查單密碼，點擊頂部「遊客查單」即可在任意裝置查看卡密與接碼進度；建議登入會員下單，所有訂單自動歸檔更不易遺失。"
+        }
+      }
+    },
+    "checker": {
+      "title": "自動偵測目前帳號方案",
+      "subtitle": "貼上剛複製的 session 內容，立即識別帳號信箱與目前方案（Free / Go / Plus / Pro 等）",
+      "textareaPlaceholder": "在此貼上 chatgpt.com/api/auth/session 頁面複製的全部 JSON 內容...",
+      "clearBtn": "清空",
+      "localOnlyNote": "僅在目前瀏覽器本機偵測，不會上傳或保存你的登入資訊。真正兌換方案時請在付款後的訂單詳情頁提交。",
+      "emailLabel": "帳號信箱",
+      "planLabel": "目前方案",
+      "subUntilLabel": "原訂閱到期",
+      "expiresLabel": "憑證有效至",
+      "freePlanHint": "目前為 Free 免費版帳號，可直接購買 ChatGPT 系列方案；付款後在訂單詳情頁提交此登入資訊即可進入人工儲值排隊。",
+      "paidPlanHint": "目前帳號已有生效中的 {plan} 方案；建議確認到期時間後再下單，或聯繫客服確認升級方案。",
+      "unknownPlanHint": "已識別登入憑證，但未讀到明確方案欄位，建議在 ChatGPT 設定中核對目前訂閱狀態。",
+      "plans": {
+        "free": "Free 免費版",
+        "go": "ChatGPT Go",
+        "plus": "ChatGPT Plus",
+        "pro": "ChatGPT Pro",
+        "team": "ChatGPT Team",
+        "enterprise": "ChatGPT Enterprise",
+        "edu": "ChatGPT Edu",
+        "unknown": "未知方案"
+      },
+      "errors": {
+        "empty": "請貼上從取得頁複製的完整登入資訊",
+        "too_large": "內容長度超出限制，請僅複製 chatgpt.com/api/auth/session 頁面原始文字",
+        "invalid_json": "格式不正確，請完整複製以 {'{'} 開頭、{'}'} 結尾的 JSON 內容",
+        "missing_token": "未偵測到有效登入憑證（accessToken），請先在目前瀏覽器登入 ChatGPT 後重新開啟取得頁",
+        "missing_identity": "未識別到 ChatGPT 帳號資訊，請確認已登入目標帳號後重新取得",
+        "expired": "該登入資訊已過期，請返回第 1 步重新登入 ChatGPT 後再次取得"
+      }
+    }
+  },
+  "orderChatgptSession": {
+    "title": "ChatGPT 人工直充 · 提交登入資訊",
+    "subtitle": "付款後在本頁提交目標帳號的 ChatGPT 登入資訊（Session），後台安全保存並自動進入儲值排隊",
+    "viewGuide": "取得教學",
+    "statusPending": "待提交登入資訊",
+    "statusQueued": "排隊中",
+    "statusCompleted": "已交付完成",
+    "step1Link": "1. 開啟 ChatGPT 登入",
+    "step2Link": "2. 開啟取得頁",
+    "textareaPlaceholder": "請貼上 chatgpt.com/api/auth/session 頁面複製的完整 JSON 內容（系統將自動識別帳號信箱與目前方案）...",
+    "securityNote": "提交後將安全保存在後台供專員人工儲值，前台頁面不回顯原始 Token。",
+    "submitBtn": "提交並進入排隊",
+    "submitting": "正在提交...",
+    "submitSuccess": "登入資訊已提交，訂單已進入人工儲值排隊",
+    "submitFailed": "提交失敗，請檢查登入資訊格式後重試",
+    "queuedTitle": "已進入人工儲值佇列 · 排隊中",
+    "queuedDesc": "我們已安全保存您的 ChatGPT 登入資訊，專員將依排隊順序盡快為您的帳號開通方案，請留意本頁狀態變化，無需重複下單。",
+    "submittedAtLabel": "提交時間",
+    "resubmitHint": "如果在發貨前發現填錯帳號或 Session 即將過期，可重新提交覆蓋。",
+    "resubmitBtn": "重新提交 / 更換帳號",
+    "completedTitle": "本單已完成儲值交付",
+    "completedDesc": "請重新整理或登出重新登入 ChatGPT（設定 → 訂閱）核驗方案生效狀態。",
+    "completedDescWithEmail": "已為帳號 {email} 完成交付，請重新整理或登出重新登入 ChatGPT（設定 → 訂閱）核驗方案生效狀態。"
   }
 }

@@ -154,27 +154,138 @@ func truncateFulfillment(d *OrderDetail) {
 	}
 }
 
+// ChatGPTSessionSummaryResp 前台买家可见的已提交 ChatGPT 登录信息安全摘要（不含原始 accessToken/Session）。
+type ChatGPTSessionSummaryResp struct {
+	Email             string `json:"email"`
+	PlanType          string `json:"plan_type"`
+	AccountID         string `json:"account_id,omitempty"`
+	SubscriptionUntil string `json:"subscription_until,omitempty"`
+	ExpiresAt         string `json:"expires_at,omitempty"`
+	SubmittedAt       string `json:"submitted_at,omitempty"`
+}
+
 // OrderItemResp 订单项响应
 type OrderItemResp struct {
-	Title                    jsonmap.JSON      `json:"title"`
-	SKUSnapshot              jsonmap.JSON      `json:"sku_snapshot"`
-	Tags                     jsonslice.Strings `json:"tags"`
-	Quantity                 int               `json:"quantity"`
-	OriginalUnitPrice        money.Amount      `json:"original_unit_price"`
-	UnitPrice                money.Amount      `json:"unit_price"`
-	OriginalTotalPrice       money.Amount      `json:"original_total_price"`
-	TotalPrice               money.Amount      `json:"total_price"`
-	CouponDiscountAmount     money.Amount      `json:"coupon_discount_amount"`
-	MemberDiscountAmount     money.Amount      `json:"member_discount_amount"`
-	PromotionDiscountAmount  money.Amount      `json:"promotion_discount_amount"`
-	WholesaleDiscountAmount  money.Amount      `json:"wholesale_discount_amount"`
-	FulfillmentType          string            `json:"fulfillment_type"`
-	ManualFormSchemaSnapshot jsonmap.JSON      `json:"manual_form_schema_snapshot"`
-	ManualFormSubmission     jsonmap.JSON      `json:"manual_form_submission"`
+	Title                    jsonmap.JSON               `json:"title"`
+	SKUSnapshot              jsonmap.JSON               `json:"sku_snapshot"`
+	Tags                     jsonslice.Strings          `json:"tags"`
+	Quantity                 int                        `json:"quantity"`
+	OriginalUnitPrice        money.Amount               `json:"original_unit_price"`
+	UnitPrice                money.Amount               `json:"unit_price"`
+	OriginalTotalPrice       money.Amount               `json:"original_total_price"`
+	TotalPrice               money.Amount               `json:"total_price"`
+	CouponDiscountAmount     money.Amount               `json:"coupon_discount_amount"`
+	MemberDiscountAmount     money.Amount               `json:"member_discount_amount"`
+	PromotionDiscountAmount  money.Amount               `json:"promotion_discount_amount"`
+	WholesaleDiscountAmount  money.Amount               `json:"wholesale_discount_amount"`
+	FulfillmentType          string                     `json:"fulfillment_type"`
+	ManualFormSchemaSnapshot jsonmap.JSON               `json:"manual_form_schema_snapshot"`
+	ManualFormSubmission     jsonmap.JSON               `json:"manual_form_submission"`
+	ChatGPTSessionEligible   bool                       `json:"chatgpt_session_eligible,omitempty"`
+	ChatGPTSessionStatus     string                     `json:"chatgpt_session_status,omitempty"`
+	ChatGPTSessionSummary    *ChatGPTSessionSummaryResp `json:"chatgpt_session_summary,omitempty"`
 	// Instructions 交付使用说明（多语言 raw JSON，与 Title 字段契约一致，由前端按 locale 解析）。
 	// 仅在订单已付款时填充，未付款订单会在 NewOrderDetail 中置 nil；列表场景（NewOrderSummary）永远为 nil。
 	// 注意：渠道 API（channel_order.go）为服务端消费者（如 Telegram Bot），那里返回已按 locale 解析的字符串而非 raw JSON。
 	Instructions jsonmap.JSON `json:"instructions,omitempty"`
+}
+
+var buyerStrippedChatGPTKeys = map[string]struct{}{
+	"chatgpt_session_raw":               {},
+	"chatgpt_account_email":             {},
+	"chatgpt_plan_type":                 {},
+	"chatgpt_account_id":                {},
+	"chatgpt_session_expires_at":        {},
+	"chatgpt_subscription_active_until": {},
+	"chatgpt_session_submitted_at":      {},
+}
+
+func sanitizeBuyerManualSubmission(raw jsonmap.JSON) jsonmap.JSON {
+	if len(raw) == 0 {
+		return raw
+	}
+	hasChatGPTKey := false
+	for k := range raw {
+		if _, strip := buyerStrippedChatGPTKeys[k]; strip {
+			hasChatGPTKey = true
+			break
+		}
+	}
+	if !hasChatGPTKey {
+		return raw
+	}
+	filtered := make(jsonmap.JSON, len(raw))
+	for k, v := range raw {
+		if _, strip := buyerStrippedChatGPTKeys[k]; strip {
+			continue
+		}
+		filtered[k] = v
+	}
+	return filtered
+}
+
+func extractChatGPTSessionSummary(submission jsonmap.JSON) *ChatGPTSessionSummaryResp {
+	if len(submission) == 0 {
+		return nil
+	}
+	raw, _ := submission["chatgpt_session_raw"].(string)
+	email, _ := submission["chatgpt_account_email"].(string)
+	planType, _ := submission["chatgpt_plan_type"].(string)
+	accountID, _ := submission["chatgpt_account_id"].(string)
+	subUntil, _ := submission["chatgpt_subscription_active_until"].(string)
+	expiresAt, _ := submission["chatgpt_session_expires_at"].(string)
+	submittedAt, _ := submission["chatgpt_session_submitted_at"].(string)
+	if strings.TrimSpace(raw) == "" && strings.TrimSpace(email) == "" && strings.TrimSpace(submittedAt) == "" {
+		return nil
+	}
+	return &ChatGPTSessionSummaryResp{
+		Email:             strings.TrimSpace(email),
+		PlanType:          strings.TrimSpace(planType),
+		AccountID:         strings.TrimSpace(accountID),
+		SubscriptionUntil: strings.TrimSpace(subUntil),
+		ExpiresAt:         strings.TrimSpace(expiresAt),
+		SubmittedAt:       strings.TrimSpace(submittedAt),
+	}
+}
+
+// EnrichOrderDetailWithChatGPTSession 为 ChatGPT 系列人工发货订单项补齐 Session 提交资格与排队状态。
+func EnrichOrderDetailWithChatGPTSession(order *orderdomain.Order, detail *OrderDetail, eligibleProductIDs map[uint]bool) {
+	if order == nil || detail == nil {
+		return
+	}
+	isDelivered := detail.Status == "delivered" || detail.Status == "completed" ||
+		(detail.Fulfillment != nil && detail.Fulfillment.Status == "delivered")
+	isPaidOrFulfilling := detail.Status == "paid" || detail.Status == "fulfilling"
+
+	for i := range detail.Items {
+		if i >= len(order.Items) {
+			break
+		}
+		src := &order.Items[i]
+		dst := &detail.Items[i]
+		summary := extractChatGPTSessionSummary(src.ManualFormSubmissionJSON)
+		eligible := src.FulfillmentType == "manual" && eligibleProductIDs[src.ProductID]
+		if !eligible && summary == nil {
+			continue
+		}
+		dst.ChatGPTSessionEligible = eligible || summary != nil
+		dst.ChatGPTSessionSummary = summary
+		switch {
+		case isDelivered:
+			dst.ChatGPTSessionStatus = "completed"
+		case summary != nil && isPaidOrFulfilling:
+			dst.ChatGPTSessionStatus = "queued"
+		case eligible && isPaidOrFulfilling:
+			dst.ChatGPTSessionStatus = "pending_submission"
+		}
+	}
+
+	for i := range detail.Children {
+		if i >= len(order.Children) {
+			break
+		}
+		EnrichOrderDetailWithChatGPTSession(&order.Children[i], &detail.Children[i], eligibleProductIDs)
+	}
 }
 
 func newOrderItemResp(item *orderdomain.OrderItem) OrderItemResp {
@@ -197,10 +308,10 @@ func newOrderItemResp(item *orderdomain.OrderItem) OrderItemResp {
 		WholesaleDiscountAmount:  item.WholesaleDiscount,
 		FulfillmentType:          ft,
 		ManualFormSchemaSnapshot: item.ManualFormSchemaSnapshotJSON,
-		ManualFormSubmission:     item.ManualFormSubmissionJSON,
+		ManualFormSubmission:     sanitizeBuyerManualSubmission(item.ManualFormSubmissionJSON),
 		Instructions:             item.InstructionsJSON,
 	}
-	// 注意：CostPrice 不在 DTO 中，白名单模式天然排除
+	// 注意：CostPrice 与 chatgpt_session_raw 不在买家 DTO 中，白名单与脱敏天然排除
 }
 
 // FulfillmentResp 交付记录响应

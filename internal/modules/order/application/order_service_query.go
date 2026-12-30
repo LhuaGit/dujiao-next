@@ -1,10 +1,14 @@
 package application
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	productdomain "github.com/dujiao-next/internal/modules/catalog/product/domain"
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 
 	"github.com/dujiao-next/internal/constants"
@@ -561,4 +565,522 @@ func (s *OrderService) GetOrderForAdmin(orderID uint) (*orderdomain.Order, error
 	}
 	FillOrderItemsFromChildren(order)
 	return order, nil
+}
+
+const (
+	ChatGPTSessionMaxBytes             = 65536
+	ChatGPTSessionKeyRaw               = "chatgpt_session_raw"
+	ChatGPTSessionKeyEmail             = "chatgpt_account_email"
+	ChatGPTSessionKeyPlanType          = "chatgpt_plan_type"
+	ChatGPTSessionKeyAccountID         = "chatgpt_account_id"
+	ChatGPTSessionKeyExpiresAt         = "chatgpt_session_expires_at"
+	ChatGPTSessionKeySubscriptionUntil = "chatgpt_subscription_active_until"
+	ChatGPTSessionKeySubmittedAt       = "chatgpt_session_submitted_at"
+)
+
+// ParsedChatGPTSession 表示从 chatgpt.com/api/auth/session 解析出的安全摘要与原始凭证。
+type ParsedChatGPTSession struct {
+	Email             string
+	PlanType          string
+	AccountID         string
+	UserID            string
+	SubscriptionUntil string
+	ExpiresAt         string
+	RawJSON           string
+}
+
+// ParseChatGPTSessionJSON 解析并校验用户粘贴的 chatgpt.com/api/auth/session JSON。
+func ParseChatGPTSessionJSON(raw string, now time.Time) (*ParsedChatGPTSession, error) {
+	cleaned := strings.TrimSpace(strings.TrimPrefix(raw, "\uFEFF"))
+	if cleaned == "" || len(cleaned) > ChatGPTSessionMaxBytes {
+		return nil, ErrChatGPTSessionInvalid
+	}
+
+	var doc map[string]interface{}
+	if err := json.Unmarshal([]byte(cleaned), &doc); err != nil || doc == nil {
+		return nil, ErrChatGPTSessionInvalid
+	}
+
+	accessToken := firstNonEmptyString(doc["accessToken"], doc["access_token"])
+	jwtClaims, jwtOK := decodeJWTPayload(accessToken)
+	if !jwtOK {
+		return nil, ErrChatGPTSessionInvalid
+	}
+
+	userObj, _ := doc["user"].(map[string]interface{})
+	accountObj, _ := doc["account"].(map[string]interface{})
+	authClaim, _ := jwtClaims["https://api.openai.com/auth"].(map[string]interface{})
+	profileClaim, _ := jwtClaims["https://api.openai.com/profile"].(map[string]interface{})
+
+	email := firstNonEmptyString(
+		mapField(userObj, "email"),
+		mapField(profileClaim, "email"),
+		jwtClaims["email"],
+	)
+	userID := firstNonEmptyString(
+		mapField(userObj, "id"),
+		mapField(authClaim, "chatgpt_user_id"),
+		mapField(authClaim, "user_id"),
+		jwtClaims["sub"],
+	)
+	accountID := firstNonEmptyString(
+		mapField(accountObj, "id"),
+		mapField(authClaim, "chatgpt_account_id"),
+		mapField(doc, "accountId"),
+		mapField(doc, "account_id"),
+	)
+	if email == "" && userID == "" && accountID == "" {
+		return nil, ErrChatGPTSessionInvalid
+	}
+
+	planType := normalizeChatGPTPlanType(firstNonEmptyString(
+		mapField(accountObj, "planType"),
+		mapField(accountObj, "plan_type"),
+		mapField(authClaim, "chatgpt_plan_type"),
+		doc["planType"],
+		doc["plan_type"],
+		jwtClaims["chatgpt_plan_type"],
+	))
+	if planType == "" {
+		if authClaim != nil {
+			planType = "free"
+		} else {
+			planType = "unknown"
+		}
+	}
+
+	subUntil := firstNonEmptyString(
+		mapField(authClaim, "chatgpt_subscription_active_until"),
+		mapField(accountObj, "subscriptionActiveUntil"),
+	)
+
+	expiresStr := firstNonEmptyString(doc["expires"], doc["expired"])
+	var expiresTime *time.Time
+	if expiresStr != "" {
+		if parsed, err := time.Parse(time.RFC3339, expiresStr); err == nil {
+			expiresTime = &parsed
+			expiresStr = parsed.UTC().Format(time.RFC3339)
+		}
+	}
+	if expUnix, ok := parseNumericTimestamp(jwtClaims["exp"]); ok && expUnix > 0 {
+		jwtExp := time.Unix(expUnix, 0).UTC()
+		if expiresTime == nil {
+			expiresTime = &jwtExp
+			expiresStr = jwtExp.Format(time.RFC3339)
+		} else if jwtExp.Before(*expiresTime) {
+			expiresTime = &jwtExp
+		}
+	}
+	if expiresTime != nil && !now.IsZero() && expiresTime.Before(now) {
+		return nil, ErrChatGPTSessionExpired
+	}
+
+	return &ParsedChatGPTSession{
+		Email:             email,
+		PlanType:          planType,
+		AccountID:         accountID,
+		UserID:            userID,
+		SubscriptionUntil: subUntil,
+		ExpiresAt:         expiresStr,
+		RawJSON:           cleaned,
+	}, nil
+}
+
+// IsChatGPTSeriesProduct 判断商品是否属于 ChatGPT 系列类目。
+func IsChatGPTSeriesProduct(product *productdomain.Product) bool {
+	if product == nil {
+		return false
+	}
+	slug := strings.ToLower(strings.TrimSpace(product.Category.Slug))
+	if strings.Contains(slug, "chatgpt") || strings.Contains(slug, "gpt") {
+		return true
+	}
+	for _, rawVal := range product.Category.NameJSON {
+		name := strings.ToLower(strings.TrimSpace(stringifyAny(rawVal)))
+		if strings.Contains(name, "chatgpt") || strings.Contains(name, "gpt") {
+			return true
+		}
+	}
+	return false
+}
+
+// ResolveChatGPTSessionEligibleProductIDs 返回订单中属于 ChatGPT 系列类目且为人工发货的商品 ID 集合。
+func (s *OrderService) ResolveChatGPTSessionEligibleProductIDs(order *orderdomain.Order) map[uint]bool {
+	result := make(map[uint]bool)
+	if order == nil || s == nil || s.productRepo == nil {
+		return result
+	}
+	seen := make(map[uint]struct{})
+	collect := func(items []orderdomain.OrderItem) {
+		for _, item := range items {
+			if item.ProductID == 0 || item.FulfillmentType != constants.FulfillmentTypeManual {
+				continue
+			}
+			if _, ok := seen[item.ProductID]; ok {
+				continue
+			}
+			seen[item.ProductID] = struct{}{}
+			product, err := s.productRepo.GetByID(strconv.FormatUint(uint64(item.ProductID), 10))
+			if err != nil || product == nil {
+				continue
+			}
+			if IsChatGPTSeriesProduct(product) {
+				result[item.ProductID] = true
+			}
+		}
+	}
+	collect(order.Items)
+	for i := range order.Children {
+		collect(order.Children[i].Items)
+	}
+	return result
+}
+
+// SubmitChatGPTSessionForUser 会员在订单详情提交 ChatGPT Session，保存后台并进入人工排队中（fulfilling）。
+func (s *OrderService) SubmitChatGPTSessionForUser(
+	tenant resellercontract.TenantContext,
+	orderNo string,
+	userID uint,
+	childOrderNo string,
+	itemIndex int,
+	rawSession string,
+) (*orderdomain.Order, error) {
+	order, err := s.GetOrderByUserOrderNoForTenant(tenant, strings.TrimSpace(orderNo), userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.submitChatGPTSession(order, childOrderNo, itemIndex, rawSession)
+}
+
+// SubmitChatGPTSessionForGuest 游客在订单详情提交 ChatGPT Session，保存后台并进入人工排队中（fulfilling）。
+func (s *OrderService) SubmitChatGPTSessionForGuest(
+	tenant resellercontract.TenantContext,
+	orderNo string,
+	email string,
+	password string,
+	childOrderNo string,
+	itemIndex int,
+	rawSession string,
+) (*orderdomain.Order, error) {
+	order, err := s.GetOrderByGuestOrderNoForTenant(tenant, strings.TrimSpace(orderNo), email, password)
+	if err != nil {
+		return nil, err
+	}
+	return s.submitChatGPTSession(order, childOrderNo, itemIndex, rawSession)
+}
+
+func (s *OrderService) submitChatGPTSession(
+	order *orderdomain.Order,
+	childOrderNo string,
+	itemIndex int,
+	rawSession string,
+) (*orderdomain.Order, error) {
+	if order == nil {
+		return nil, ErrOrderNotFound
+	}
+	now := time.Now().UTC()
+	parsed, err := ParseChatGPTSessionJSON(rawSession, now)
+	if err != nil {
+		return nil, err
+	}
+
+	// 事务外先读取商品与分类，遵守 SQLite 单写连接约束（禁止事务内查全局 DB）。
+	eligible := s.ResolveChatGPTSessionEligibleProductIDs(order)
+	targetOrder, targetItem := locateChatGPTSessionTarget(order, eligible, strings.TrimSpace(childOrderNo), itemIndex)
+	if targetOrder == nil || targetItem == nil {
+		return nil, ErrChatGPTSessionNotEligible
+	}
+	if !canAcceptChatGPTSession(targetOrder) {
+		return nil, ErrChatGPTSessionOrderLocked
+	}
+
+	updatedSubmission := mergeChatGPTSessionSubmission(targetItem.ManualFormSubmissionJSON, parsed, now)
+	updatedSchema := ensureChatGPTSessionSchemaSnapshot(targetItem.ManualFormSchemaSnapshotJSON)
+
+	err = s.orderStore.WithinTransaction(func(tx ordercontract.Transaction) error {
+		locked, lockErr := tx.Orders().GetByIDForUpdate(targetOrder.ID)
+		if lockErr != nil {
+			return lockErr
+		}
+		if locked == nil {
+			return ErrOrderNotFound
+		}
+		if locked.Status != constants.OrderStatusPaid && locked.Status != constants.OrderStatusFulfilling {
+			return ErrChatGPTSessionOrderLocked
+		}
+		if existingFulfillment, found, fErr := tx.Fulfillments().FindByOrderIDForUpdate(locked.ID); fErr != nil {
+			return fErr
+		} else if found && existingFulfillment != nil && existingFulfillment.Status == constants.FulfillmentStatusDelivered {
+			return ErrChatGPTSessionOrderLocked
+		}
+
+		if err := tx.Orders().UpdateOrderItemManualSubmission(targetItem.ID, updatedSchema, updatedSubmission, now); err != nil {
+			return err
+		}
+
+		if locked.Status == constants.OrderStatusPaid {
+			if err := tx.Orders().UpdateFields(locked.ID, map[string]interface{}{
+				"status":     constants.OrderStatusFulfilling,
+				"updated_at": now,
+			}); err != nil {
+				return err
+			}
+		}
+
+		if locked.ParentID != nil && *locked.ParentID > 0 {
+			parent, pErr := tx.Orders().GetByIDForUpdateWithChildren(*locked.ParentID)
+			if pErr != nil {
+				return pErr
+			}
+			if parent != nil {
+				for i := range parent.Children {
+					if parent.Children[i].ID == locked.ID && parent.Children[i].Status == constants.OrderStatusPaid {
+						parent.Children[i].Status = constants.OrderStatusFulfilling
+					}
+				}
+				nextParentStatus := CalcParentStatus(parent.Children, parent.Status)
+				if nextParentStatus != "" && nextParentStatus != parent.Status {
+					if err := tx.Orders().UpdateFields(parent.ID, map[string]interface{}{
+						"status":     nextParentStatus,
+						"updated_at": now,
+					}); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	reloaded, err := s.orderStore.GetByID(order.ID)
+	if err != nil {
+		return nil, ErrOrderFetchFailed
+	}
+	if reloaded == nil {
+		return nil, ErrOrderNotFound
+	}
+	return reloaded, nil
+}
+
+func canAcceptChatGPTSession(order *orderdomain.Order) bool {
+	if order == nil {
+		return false
+	}
+	if order.Status != constants.OrderStatusPaid && order.Status != constants.OrderStatusFulfilling {
+		return false
+	}
+	if order.Fulfillment != nil && order.Fulfillment.Status == constants.FulfillmentStatusDelivered {
+		return false
+	}
+	return true
+}
+
+func locateChatGPTSessionTarget(
+	order *orderdomain.Order,
+	eligible map[uint]bool,
+	childOrderNo string,
+	itemIndex int,
+) (*orderdomain.Order, *orderdomain.OrderItem) {
+	if order == nil || len(eligible) == 0 {
+		return nil, nil
+	}
+	searchOrders := make([]*orderdomain.Order, 0, 1+len(order.Children))
+	if len(order.Children) > 0 {
+		for i := range order.Children {
+			searchOrders = append(searchOrders, &order.Children[i])
+		}
+	} else {
+		searchOrders = append(searchOrders, order)
+	}
+
+	for _, candidateOrder := range searchOrders {
+		if childOrderNo != "" && !strings.EqualFold(strings.TrimSpace(candidateOrder.OrderNo), childOrderNo) {
+			continue
+		}
+		if itemIndex >= 0 {
+			if itemIndex < len(candidateOrder.Items) {
+				it := &candidateOrder.Items[itemIndex]
+				if it.FulfillmentType == constants.FulfillmentTypeManual && eligible[it.ProductID] {
+					return candidateOrder, it
+				}
+			}
+			continue
+		}
+		for i := range candidateOrder.Items {
+			it := &candidateOrder.Items[i]
+			if it.FulfillmentType == constants.FulfillmentTypeManual && eligible[it.ProductID] {
+				return candidateOrder, it
+			}
+		}
+	}
+	return nil, nil
+}
+
+func mergeChatGPTSessionSubmission(existing jsonmap.JSON, parsed *ParsedChatGPTSession, now time.Time) jsonmap.JSON {
+	out := jsonmap.JSON{}
+	for k, v := range existing {
+		out[k] = v
+	}
+	out[ChatGPTSessionKeyEmail] = parsed.Email
+	out[ChatGPTSessionKeyPlanType] = parsed.PlanType
+	if parsed.AccountID != "" {
+		out[ChatGPTSessionKeyAccountID] = parsed.AccountID
+	} else {
+		delete(out, ChatGPTSessionKeyAccountID)
+	}
+	if parsed.ExpiresAt != "" {
+		out[ChatGPTSessionKeyExpiresAt] = parsed.ExpiresAt
+	} else {
+		delete(out, ChatGPTSessionKeyExpiresAt)
+	}
+	if parsed.SubscriptionUntil != "" {
+		out[ChatGPTSessionKeySubscriptionUntil] = parsed.SubscriptionUntil
+	} else {
+		delete(out, ChatGPTSessionKeySubscriptionUntil)
+	}
+	out[ChatGPTSessionKeySubmittedAt] = now.Format(time.RFC3339)
+	out[ChatGPTSessionKeyRaw] = parsed.RawJSON
+	return out
+}
+
+func ensureChatGPTSessionSchemaSnapshot(existing jsonmap.JSON) jsonmap.JSON {
+	out := jsonmap.JSON{}
+	for k, v := range existing {
+		out[k] = v
+	}
+	rawFields, _ := out["fields"].([]interface{})
+	seen := make(map[string]struct{}, len(rawFields))
+	fields := make([]interface{}, 0, len(rawFields)+6)
+	for _, f := range rawFields {
+		fields = append(fields, f)
+		if fm, ok := f.(map[string]interface{}); ok {
+			if key := strings.TrimSpace(stringifyAny(fm["key"])); key != "" {
+				seen[key] = struct{}{}
+			}
+		}
+	}
+	extra := []struct {
+		key  string
+		zhCN string
+		zhTW string
+		enUS string
+	}{
+		{ChatGPTSessionKeyEmail, "ChatGPT 账号邮箱", "ChatGPT 帳號信箱", "ChatGPT Account Email"},
+		{ChatGPTSessionKeyPlanType, "提交时账号套餐", "提交時帳號方案", "Account Plan at Submission"},
+		{ChatGPTSessionKeyAccountID, "ChatGPT Account ID", "ChatGPT Account ID", "ChatGPT Account ID"},
+		{ChatGPTSessionKeySubscriptionUntil, "原订阅到期时间", "原訂閱到期時間", "Existing Subscription Until"},
+		{ChatGPTSessionKeyExpiresAt, "Session 过期时间", "Session 過期時間", "Session Expires At"},
+		{ChatGPTSessionKeySubmittedAt, "Session 提交时间", "Session 提交時間", "Session Submitted At"},
+		{ChatGPTSessionKeyRaw, "ChatGPT Session JSON", "ChatGPT Session JSON", "ChatGPT Session JSON"},
+	}
+	for _, def := range extra {
+		if _, exists := seen[def.key]; exists {
+			continue
+		}
+		fields = append(fields, map[string]interface{}{
+			"key":  def.key,
+			"type": "text",
+			"label": map[string]interface{}{
+				"zh-CN": def.zhCN,
+				"zh-TW": def.zhTW,
+				"en-US": def.enUS,
+			},
+		})
+	}
+	out["fields"] = fields
+	return out
+}
+
+func decodeJWTPayload(token string) (map[string]interface{}, bool) {
+	trimmed := strings.TrimSpace(token)
+	parts := strings.Split(trimmed, ".")
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+		return nil, false
+	}
+	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		// 兼容带 '=' padding 的实现
+		payloadBytes, err = base64.URLEncoding.DecodeString(parts[1])
+		if err != nil {
+			return nil, false
+		}
+	}
+	var claims map[string]interface{}
+	if err := json.Unmarshal(payloadBytes, &claims); err != nil || claims == nil {
+		return nil, false
+	}
+	return claims, true
+}
+
+func normalizeChatGPTPlanType(raw string) string {
+	val := strings.ToLower(strings.TrimSpace(raw))
+	if val == "" {
+		return ""
+	}
+	switch val {
+	case "free", "go", "plus", "pro", "team", "enterprise", "edu":
+		return val
+	default:
+		if strings.HasPrefix(val, "chatgpt") {
+			trimmed := strings.TrimSpace(strings.TrimPrefix(val, "chatgpt"))
+			trimmed = strings.TrimLeft(trimmed, "_- ")
+			if trimmed != "" {
+				return trimmed
+			}
+		}
+		return val
+	}
+}
+
+func mapField(m map[string]interface{}, key string) interface{} {
+	if m == nil {
+		return nil
+	}
+	return m[key]
+}
+
+func firstNonEmptyString(values ...interface{}) string {
+	for _, v := range values {
+		s := strings.TrimSpace(stringifyAny(v))
+		if s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func stringifyAny(raw interface{}) string {
+	switch v := raw.(type) {
+	case nil:
+		return ""
+	case string:
+		return v
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case int:
+		return strconv.Itoa(v)
+	case int64:
+		return strconv.FormatInt(v, 10)
+	default:
+		return ""
+	}
+}
+
+func parseNumericTimestamp(raw interface{}) (int64, bool) {
+	switch v := raw.(type) {
+	case float64:
+		return int64(v), true
+	case int64:
+		return v, true
+	case int:
+		return int64(v), true
+	case string:
+		if n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil {
+			return n, true
+		}
+	}
+	return 0, false
 }

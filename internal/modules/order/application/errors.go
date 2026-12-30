@@ -41,4 +41,8 @@ var (
 	ErrResellerPriceBelowBase     = resellercontract.ErrPriceBelowBase
 	ErrResellerMarkupExceeded     = resellercontract.ErrMarkupExceeded
 	ErrResellerPricingModeInvalid = resellercontract.ErrPricingModeInvalid
+	ErrChatGPTSessionInvalid      = errors.New("chatgpt session invalid")
+	ErrChatGPTSessionExpired      = errors.New("chatgpt session expired")
+	ErrChatGPTSessionNotEligible  = errors.New("order item not eligible for chatgpt session")
+	ErrChatGPTSessionOrderLocked  = errors.New("order cannot accept chatgpt session in current status")
 )

@@ -46,6 +46,7 @@ interface NavConfigRaw {
 }
 
 const builtinNavDefs: Record<string, { path: string; label: string; icon: Component }> = {
+    guide: { path: '/guide', label: 'nav.guide', icon: BookOpen },
     blog: { path: '/blog', label: 'nav.blog', icon: Newspaper },
     notice: { path: '/notice', label: 'nav.notice', icon: Bell },
     about: { path: '/about', label: 'nav.about', icon: Info },

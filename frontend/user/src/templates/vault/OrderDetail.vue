@@ -62,6 +62,13 @@
         @updated="debouncedLoadOrder()"
       />
 
+      <OrderChatGPTSessionPanel
+        class="mb-[18px]"
+        :order="order"
+        mode="user"
+        @updated="debouncedLoadOrder()"
+      />
+
       <VaultOrderBody
         :order="order"
         variant="user"
@@ -78,6 +85,7 @@ import { AlertCircle, Smartphone } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import SmsReceivePanel from '../../components/order/SmsReceivePanel.vue'
+import OrderChatGPTSessionPanel from '../../components/order/OrderChatGPTSessionPanel.vue'
 import VaultOrderBody from './components/VaultOrderBody.vue'
 import { useOrderDetail } from '../../composables/useOrderDetail'
 import { isSmsPanelEligible, scrollToSmsPanel } from '../../utils/smsOrder'

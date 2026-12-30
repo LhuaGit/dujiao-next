@@ -7,7 +7,11 @@ import type { SMSSessionView } from '../../api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { copyText } from '../../utils/clipboard'
-import { isSmsPanelEligible } from '../../utils/smsOrder'
+import {
+  isSmsPanelEligible,
+  isSmsSessionInactive,
+  resolveSmsSessionErrorKey,
+} from '../../utils/smsOrder'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { toast } from '../../composables/useToast'
 
@@ -272,6 +276,11 @@ const statusLabel = (status: string): string => {
   return translated === key ? status : translated
 }
 
+const sessionErrorMessage = (lastError?: string): string => {
+  const key = resolveSmsSessionErrorKey(lastError)
+  return key ? t(key) : ''
+}
+
 const statusVariant = (status: string): 'success' | 'info' | 'warning' | 'destructive' | 'neutral' => {
   switch (status) {
     case 'completed':
@@ -438,8 +447,23 @@ onUnmounted(() => {
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div class="text-xs text-muted-foreground">{{ t('smsReceive.phoneLabel') }}</div>
-              <div class="mt-1 font-mono text-xl font-bold tracking-wide text-foreground">
-                {{ session.phone_number || t('smsReceive.acquiringPhone') }}
+              <div
+                v-if="session.phone_number"
+                class="mt-1 font-mono text-xl font-bold tracking-wide text-foreground"
+              >
+                {{ session.phone_number }}
+              </div>
+              <div
+                v-else-if="isSmsSessionInactive(session.status)"
+                class="mt-1 text-sm font-medium text-muted-foreground"
+              >
+                {{ t('smsReceive.phoneNotAssigned') }}
+              </div>
+              <div
+                v-else
+                class="mt-1 font-mono text-xl font-bold tracking-wide text-foreground"
+              >
+                {{ t('smsReceive.acquiringPhone') }}
               </div>
             </div>
             <Button
@@ -572,11 +596,13 @@ onUnmounted(() => {
 
         <!-- Inactive / Expired / Canceled / Failed Notice -->
         <div
-          v-if="['expired', 'canceled', 'failed'].includes(session.status)"
-          class="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 space-y-1"
+          v-if="isSmsSessionInactive(session.status)"
+          class="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 space-y-1.5"
         >
-          <div class="font-medium">{{ t('smsReceive.manualRefundNotice') }}</div>
-          <div v-if="session.last_error" class="opacity-80 break-all">{{ session.last_error }}</div>
+          <div class="font-medium leading-relaxed">{{ t('smsReceive.manualRefundNotice') }}</div>
+          <div v-if="sessionErrorMessage(session.last_error)" class="opacity-90 leading-relaxed">
+            {{ sessionErrorMessage(session.last_error) }}
+          </div>
         </div>
       </div>
     </div>

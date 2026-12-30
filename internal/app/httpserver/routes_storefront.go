@@ -102,6 +102,7 @@ func registerStorefrontRoutes(
 	{
 		ordertransport.RegisterGuestCreateRoute(guestWrite, orderCreateHandler)
 		ordertransport.RegisterGuestCreateAndPayRoute(guestWrite, orderCreateHandler)
+		ordertransport.RegisterGuestChatGPTSessionRoute(guestWrite, guestOrderHandler)
 		smsreceivetransport.RegisterGuestWriteRoutes(guestWrite, smsStorefrontHandler)
 		paymenttransport.RegisterGuestWriteRoutes(guestWrite, paymentWriteHandler)
 	}
@@ -154,6 +155,7 @@ func registerStorefrontRoutes(
 		ordertransport.RegisterUserPaymentChannelsRoute(user, userOrderHandler)
 		ordertransport.RegisterUserReadRoutes(user, userOrderHandler)
 		ordertransport.RegisterUserCancelRoute(user, userOrderHandler)
+		ordertransport.RegisterUserChatGPTSessionRoute(user, userOrderHandler)
 		smsUser := user.Group("", middleware.RateLimitMiddleware(redisClient, smsUserRule, middleware.KeyByUserIDAndIP))
 		smsreceivetransport.RegisterUserRoutes(smsUser, smsStorefrontHandler)
 		paymenttransport.RegisterUserWriteRoutes(user, paymentWriteHandler)

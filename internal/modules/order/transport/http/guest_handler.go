@@ -14,11 +14,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GuestOrderQuery 游客订单只读端口。
+// GuestOrderQuery 游客订单只读与 ChatGPT Session 提交端口。
 type GuestOrderQuery interface {
 	ListOrdersByGuestForTenant(tenant reseller.TenantContext, email, password string, page, pageSize int) ([]orderdomain.Order, int64, error)
 	GetOrderByGuestOrderNoForTenant(tenant reseller.TenantContext, orderNo, email, password string) (*orderdomain.Order, error)
 	GetAnyOrderByGuestOrderNoForTenant(tenant reseller.TenantContext, orderNo, email, password string) (*orderdomain.Order, error)
+	ResolveChatGPTSessionEligibleProductIDs(order *orderdomain.Order) map[uint]bool
+	SubmitChatGPTSessionForGuest(tenant reseller.TenantContext, orderNo, email, password, childOrderNo string, itemIndex int, rawSession string) (*orderdomain.Order, error)
 }
 
 // GuestHandler 处理前台游客订单只读 HTTP。
@@ -113,6 +115,52 @@ func (h *GuestHandler) GetGuestOrderByOrderNo(c *gin.Context) {
 	orderDetail := orderpresenter.NewOrderDetailTruncated(order)
 	enrichOrderWithAllowedChannels(h.payments, order, &orderDetail)
 	enrichOrderWithRefundRecords(h.refunds, order, &orderDetail)
+	orderpresenter.EnrichOrderDetailWithChatGPTSession(order, &orderDetail, h.orders.ResolveChatGPTSessionEligibleProductIDs(order))
+	response.Success(c, orderDetail)
+}
+
+// SubmitGuestChatGPTSession 游客在已支付的 ChatGPT 系列人工发货订单详情中提交 Session，保存后台并进入排队中。
+func (h *GuestHandler) SubmitGuestChatGPTSession(c *gin.Context) {
+	email, password, ok := ginutil.GetGuestCredentials(c)
+	if !ok || email == "" {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.guest_email_required", nil)
+		return
+	}
+	if password == "" {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.guest_password_required", nil)
+		return
+	}
+	orderNo := strings.TrimSpace(c.Param("order_no"))
+	if orderNo == "" {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_item_invalid", nil)
+		return
+	}
+	var req SubmitChatGPTSessionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	itemIndex := -1
+	if req.ItemIndex != nil {
+		itemIndex = *req.ItemIndex
+	}
+	updated, err := h.orders.SubmitChatGPTSessionForGuest(
+		tenantFromRequest(c),
+		orderNo,
+		email,
+		password,
+		strings.TrimSpace(req.ChildOrderNo),
+		itemIndex,
+		req.SessionJSON,
+	)
+	if err != nil {
+		respondChatGPTSessionError(c, err, true)
+		return
+	}
+	orderDetail := orderpresenter.NewOrderDetailTruncated(updated)
+	enrichOrderWithAllowedChannels(h.payments, updated, &orderDetail)
+	enrichOrderWithRefundRecords(h.refunds, updated, &orderDetail)
+	orderpresenter.EnrichOrderDetailWithChatGPTSession(updated, &orderDetail, h.orders.ResolveChatGPTSessionEligibleProductIDs(updated))
 	response.Success(c, orderDetail)
 }
 

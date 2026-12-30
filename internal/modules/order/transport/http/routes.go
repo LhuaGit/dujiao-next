@@ -58,6 +58,14 @@ func RegisterUserCancelRoute(user gin.IRoutes, handler *UserHandler) {
 	user.POST("/orders/:order_no/cancel", handler.CancelOrder)
 }
 
+// RegisterUserChatGPTSessionRoute 注册前台用户订单提交 ChatGPT Session 路由。
+func RegisterUserChatGPTSessionRoute(user gin.IRoutes, handler *UserHandler) {
+	if user == nil || handler == nil {
+		panic("order user chatgpt session route: required dependency is nil")
+	}
+	user.POST("/orders/:order_no/chatgpt-session", handler.SubmitChatGPTSession)
+}
+
 // RegisterGuestReadRoutes 注册前台游客订单只读路由。
 func RegisterGuestReadRoutes(guest gin.IRoutes, handler *GuestHandler) {
 	if guest == nil || handler == nil {
@@ -66,6 +74,14 @@ func RegisterGuestReadRoutes(guest gin.IRoutes, handler *GuestHandler) {
 	guest.GET("/orders", handler.ListGuestOrders)
 	guest.GET("/orders/:order_no", handler.GetGuestOrderByOrderNo)
 	guest.GET("/orders/:order_no/fulfillment/download", handler.DownloadGuestFulfillment)
+}
+
+// RegisterGuestChatGPTSessionRoute 注册前台游客订单提交 ChatGPT Session 路由。
+func RegisterGuestChatGPTSessionRoute(guest gin.IRoutes, handler *GuestHandler) {
+	if guest == nil || handler == nil {
+		panic("order guest chatgpt session route: required dependency is nil")
+	}
+	guest.POST("/orders/:order_no/chatgpt-session", handler.SubmitGuestChatGPTSession)
 }
 
 // RegisterUserPreviewRoute 注册前台用户订单预览路由。

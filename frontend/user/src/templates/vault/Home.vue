@@ -3,6 +3,11 @@
     <!-- 站长配置的横幅轮播（两种模式共用，顶部展示） -->
     <VaultBannerHero />
 
+    <!-- 质保信任条 + 使用指南快捷入口 -->
+    <div class="mx-auto w-full max-w-[1180px] px-4 pt-5 sm:px-6">
+      <StorefrontTrustBanner />
+    </div>
+
     <!-- ==================== 列表模式 ==================== -->
     <template v-if="isListMode">
       <section class="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6">
@@ -148,6 +153,10 @@
       </section>
     </template>
 
+    <section class="mx-auto w-full max-w-[1180px] px-4 py-9 sm:px-6">
+      <StorefrontFaqSection compact />
+    </section>
+
     <ProductQuickBuy
       v-if="quickBuyProduct"
       :product="quickBuyProduct"
@@ -184,6 +193,8 @@ import VaultCategorySidebar from './components/VaultCategorySidebar.vue'
 import VaultBannerHero from './components/VaultBannerHero.vue'
 import ProductQuickBuy from '../../components/ProductQuickBuy.vue'
 import AnnouncementModal from '../../components/AnnouncementModal.vue'
+import StorefrontTrustBanner from '../../components/guide/StorefrontTrustBanner.vue'
+import StorefrontFaqSection from '../../components/guide/StorefrontFaqSection.vue'
 import { useAnnouncement, type HomeAnnouncement } from '../../composables/useAnnouncement'
 
 const route = useRoute()

@@ -48,6 +48,7 @@
   "nav": {
     "home": "Home",
     "products": "Products",
+    "guide": "Guide",
     "blog": "Blog",
     "notice": "Notice",
     "about": "About"
@@ -1819,6 +1820,7 @@
     "phoneLabel": "Assigned Phone Number",
     "phoneTip": "Enter the phone number on the target service to send SMS (check the country dial code so it is not duplicated).",
     "acquiringPhone": "Assigning phone number...",
+    "phoneNotAssigned": "No number assigned",
     "codeLabel": "SMS Verification Code Received",
     "waitingCodeTitle": "Waiting for SMS Code",
     "waitingCodeDesc": "Auto-checking every 4s, or click the button on the right to fetch immediately",
@@ -1877,6 +1879,201 @@
       "switchFailed": "Failed to switch phone number",
       "cancelFailed": "Failed to cancel SMS session",
       "copyFailed": "Failed to copy, please copy manually"
+    },
+    "sessionErrors": {
+      "upstream_temporarily_unavailable": "Reason: The SMS channel is temporarily unavailable and could not assign a number.",
+      "no_numbers_available": "Reason: No phone numbers are currently available across primary and backup regions.",
+      "early_cancel_denied": "Reason: The current number is still within its minimum hold period and cannot be canceled early.",
+      "cancel_refused": "Reason: The current number could not be canceled or released.",
+      "unknown": "Reason: The SMS channel encountered an unexpected error."
     }
+  },
+  "guide": {
+    "seoTitle": "Usage Guide & Warranty",
+    "seoDescription": "2-step guide to fetch your ChatGPT session JSON, 30-day warranty and non-violation ban refund guarantee, Auto SMS instructions, and pre-purchase FAQ.",
+    "navLabel": "Guide section navigation",
+    "supportShort": "Support",
+    "supportButton": "Contact Support",
+    "supportPopoverTitle": "Contact Support",
+    "copyShort": "Copy",
+    "contactCopied": "Contact details copied to clipboard",
+    "sections": {
+      "session": "Get Session Info",
+      "warranty": "Warranty & Guarantee",
+      "sms": "Auto SMS Guide",
+      "faq": "FAQ"
+    },
+    "trustBanner": {
+      "ariaLabel": "Warranty policy and usage guide",
+      "headline": "Official-channel direct top-up · 30-day subscription warranty · Full refund for non-violation account bans",
+      "subline": "Your own account · No sharing · No password required",
+      "cta": "Why You Can Trust Us",
+      "guideCardTitle": "ChatGPT & SMS Guide",
+      "guideCardDesc": "Sign in & copy session in 2 steps"
+    },
+    "trustModal": {
+      "title": "Why You Can Trust Us",
+      "subtitle": "Every warranty policy, boundary, and self-verification step spelled out clearly.",
+      "viewGuide": "Open Full Usage Guide",
+      "gotIt": "Got It"
+    },
+    "session": {
+      "stepBadge": "Step {current} of {total}",
+      "tabStep1": "1. Get Session",
+      "tabStep2": "2. Check Plan & Redeem",
+      "step1Heading": "Sign in first, then fetch your session info",
+      "step1Subtitle": "Make sure this account can open ChatGPT normally, and sign in to the exact account you want to top up or upgrade.",
+      "sub1Title": "Sign in to ChatGPT in this browser",
+      "sub1Desc": "Use the exact account you plan to upgrade or recharge",
+      "openLoginBtn": "Open ChatGPT Login",
+      "sub2Title": "Once signed in, open the session page",
+      "sub2Desc": "Signing in fresh ensures your session data is current. Seeing a screen full of JSON text is completely normal.",
+      "openSessionBtn": "Open Session Page",
+      "loginFirstTip": "Not signed in yet? Click the login button above first.",
+      "copyLink": "Copy Link",
+      "linkCopied": "Link Copied",
+      "copiedToast": "Session link copied—paste it into the browser where ChatGPT is signed in",
+      "copyFailed": "Failed to copy, please copy manually",
+      "whatIsThis": "What is this? Is it safe?",
+      "safetyTitle": "What is session info, and is it safe?",
+      "safetyPoint1": "Session info is a temporary browser login token—not your password—used solely to verify your email and activate the subscription on your account.",
+      "safetyPoint2": "We never ask for your ChatGPT password or 2FA codes, and we never swap or share accounts.",
+      "safetyPoint3": "Only paste your session JSON into the dedicated redemption form provided with your order; never share it publicly or send it to strangers.",
+      "goStep2": "Copied — Check Current Plan",
+      "step2Heading": "Check your current plan, then submit inside your order",
+      "step2Subtitle": "Paste your session JSON below to inspect your account email and current plan (Free / Go / Plus / Pro) locally. To redeem a paid order, submit your session on the order detail page.",
+      "step2Item1Title": "Select all and copy the complete JSON",
+      "step2Item1Desc": "Press Ctrl + A (⌘ + A on Mac) then Ctrl + C (or ⌘ + C) on the session page so you capture everything from {'{'} to {'}'}.",
+      "step2Item2Title": "Submit Session in your paid order to join the queue",
+      "step2Item2Desc": "After paying for a ChatGPT Series product, open My Orders or Guest Orders, paste your session JSON in the order detail page, and submit. It is stored securely for our team and immediately shows In Queue.",
+      "step2Item3Title": "Sign back in to ChatGPT once delivered",
+      "step2Item3Desc": "When your order shows Delivered, refresh or re-login to ChatGPT → Settings → Subscription to verify your active plan (30-day warranty starts from activation).",
+      "backStep1": "Back to Step 1",
+      "openOrdersBtn": "View My Orders",
+      "browseProductsBtn": "Browse Plans"
+    },
+    "warranty": {
+      "sectionTitle": "Transparent Guarantees You Can Verify",
+      "sectionSubtitle": "How we fulfill your order, what our warranty covers, and how to verify everything yourself.",
+      "gpt": {
+        "title": "ChatGPT Direct Top-Up Warranty",
+        "headline": "Official-channel direct top-up · 30-day subscription warranty · Full refund for non-violation account bans",
+        "card1Title": "Your Own Account",
+        "card2Title": "Zero Passwords",
+        "card3Title": "30-Day Full Refund",
+        "point1": "Activated directly on your personal ChatGPT account—keep all chat history and settings with zero account sharing.",
+        "point2": "No password or verification code needed; only your current browser session info is used to complete activation.",
+        "point3": "If your subscription drops within 30 days, or your account is banned without personal policy violations, contact support with your order number and screenshots for a full refund via your original payment method.",
+        "verify": "Self-verify anytime: open ChatGPT → Settings → Subscription to inspect your official plan status. For warranty claims, mask sensitive details and send your order number + screenshots to support.",
+        "exception": "Note: Bans caused by personal policy violations (e.g., sharing accounts or violating OpenAI Usage Policies) or occurring after 30 days are excluded, based on OpenAI's official notice."
+      },
+      "sms": {
+        "title": "Auto SMS Verification Guarantee",
+        "point1": "Each order gets an exclusive temporary phone number with live code polling right inside your order page.",
+        "point2": "Up to 6 free number switches after cooldown if no SMS arrives, with automatic failover to high-deliverability backup countries.",
+        "point3": "If a session times out or hits a channel error, contact support with your order number for manual review. Bind an authenticator app (2FA) right after verification."
+      },
+      "order": {
+        "title": "Pay-Per-Order · Instant Delivery & Tracking",
+        "desc": "Every order is settled individually with automatic delivery or instant SMS provisioning—no prepaid lock-in. Signed-in orders save automatically, and guest orders can be tracked anytime with your order number and lookup password."
+      }
+    },
+    "sms": {
+      "title": "How Auto SMS Verification Works",
+      "subtitle": "Assign numbers, receive codes, and switch numbers directly on your order page—no third-party SMS site needed.",
+      "step1Title": "Pick a Tier & Pay",
+      "step1Desc": "Choose Best Value or Top Quality; the system dynamically assigns a dedicated number from high-deliverability routes.",
+      "step2Title": "Copy Number & Auto-Poll",
+      "step2Desc": "Enter the assigned number on the target platform. Your order page checks for SMS automatically every 4 seconds.",
+      "step3Title": "Switch Freely & Bind 2FA",
+      "step3Desc": "Switch numbers for free after cooldown (auto-rotates to backup countries on consecutive retries), then set up 2FA immediately."
+    },
+    "faq": {
+      "title": "Before You Buy · FAQ",
+      "subtitle": "Clear answers to the most common questions before placing an order.",
+      "allGuide": "Full Usage Guide",
+      "items": {
+        "delivery": {
+          "q": "How is my ChatGPT membership delivered? Do you need my password?",
+          "a": "Never. After paying, open your order detail page and submit your ChatGPT Session JSON following this guide. Your session is saved securely, the order immediately enters the fulfillment queue (In Queue), and our team activates the plan on your own account without sharing passwords."
+        },
+        "warranty": {
+          "q": "What does the 30-day warranty cover, and how do refunds work?",
+          "a": "All ChatGPT top-ups come via official channels with a 30-day warranty against dropped subscriptions and full refunds for non-violation bans (subject to OpenAI's official notice). Contact support with your order number and masked screenshots for verification and original-method refunds."
+        },
+        "sessionSecurity": {
+          "q": "Is fetching session info safe? Why is the page full of code?",
+          "a": "Yes. chatgpt.com/api/auth/session outputs standard JSON representing your active browser login—not your password. Only paste it into the dedicated redemption form for your order and never share it publicly."
+        },
+        "existingPlan": {
+          "q": "Can I buy if my account already has an active plan? How do renewals work?",
+          "a": "If your account has an active official subscription, cancel auto-renew and wait until it returns to the free tier before purchasing (or check with support first). Every order is a one-time payment with no automatic recurring charges."
+        },
+        "smsSwitch": {
+          "q": "What if my SMS code doesn't arrive? Can I switch numbers?",
+          "a": "Yes. Your order page polls automatically every 4 seconds. Once the cooldown finishes, click Switch Number for free (up to 6 switches), and consecutive retries automatically rotate to a high-deliverability backup country."
+        },
+        "guestOrder": {
+          "q": "How do I find a guest order on another device?",
+          "a": "Save your order number, email, and lookup password at checkout, then open Guest Orders from the top menu anytime. Signing in before checkout saves all orders to your account automatically."
+        }
+      }
+    },
+    "checker": {
+      "title": "Check Current Account Plan",
+      "subtitle": "Paste the copied session JSON below to instantly inspect your account email and current plan (Free / Go / Plus / Pro)",
+      "textareaPlaceholder": "Paste the full JSON copied from chatgpt.com/api/auth/session here...",
+      "clearBtn": "Clear",
+      "localOnlyNote": "Parsed locally in your browser only—never uploaded or saved on this page. To redeem a plan, submit your session inside your paid order detail page.",
+      "emailLabel": "Account Email",
+      "planLabel": "Current Plan",
+      "subUntilLabel": "Current Plan Ends",
+      "expiresLabel": "Session Valid Until",
+      "freePlanHint": "This is a Free account and ready for ChatGPT direct top-up. After paying, submit this session in your order detail page to enter the fulfillment queue.",
+      "paidPlanHint": "This account already has an active {plan} plan. Check its end date before ordering, or contact support for upgrade guidance.",
+      "unknownPlanHint": "Valid login detected, but no explicit plan field was found. Check your subscription status inside ChatGPT Settings.",
+      "plans": {
+        "free": "Free",
+        "go": "ChatGPT Go",
+        "plus": "ChatGPT Plus",
+        "pro": "ChatGPT Pro",
+        "team": "ChatGPT Team",
+        "enterprise": "ChatGPT Enterprise",
+        "edu": "ChatGPT Edu",
+        "unknown": "Unknown Plan"
+      },
+      "errors": {
+        "empty": "Please paste the complete session text copied from the session page",
+        "too_large": "Content exceeds size limit; paste only the raw text from chatgpt.com/api/auth/session",
+        "invalid_json": "Invalid JSON format—make sure you copied everything from {'{'} to {'}'}",
+        "missing_token": "No valid accessToken found. Sign in to ChatGPT in this browser first, then reopen the session page",
+        "missing_identity": "Could not detect a ChatGPT account. Verify you are signed in and try again",
+        "expired": "This session has expired. Return to Step 1, sign in to ChatGPT again, and copy a fresh session"
+      }
+    }
+  },
+  "orderChatgptSession": {
+    "title": "ChatGPT Manual Direct Top-Up · Submit Session",
+    "subtitle": "Submit your target ChatGPT session JSON after payment—saved securely for our team and queued for activation",
+    "viewGuide": "How to Get Session",
+    "statusPending": "Awaiting Session",
+    "statusQueued": "In Queue",
+    "statusCompleted": "Delivered",
+    "step1Link": "1. Open ChatGPT Login",
+    "step2Link": "2. Open Session Page",
+    "textareaPlaceholder": "Paste the complete JSON from chatgpt.com/api/auth/session (account email and current plan will be detected automatically)...",
+    "securityNote": "Saved securely for fulfillment operators; the raw token is never echoed back on the storefront.",
+    "submitBtn": "Submit & Join Queue",
+    "submitting": "Submitting...",
+    "submitSuccess": "Session submitted—your order is now queued for fulfillment",
+    "submitFailed": "Submission failed; check your session JSON and try again",
+    "queuedTitle": "In Manual Fulfillment Queue",
+    "queuedDesc": "Your ChatGPT session has been saved securely. Our team will activate your subscription in queue order—watch this page for updates without placing duplicate orders.",
+    "submittedAtLabel": "Submitted At",
+    "resubmitHint": "Submitted the wrong account or expiring session before delivery? You can replace it below.",
+    "resubmitBtn": "Resubmit / Switch Account",
+    "completedTitle": "Top-Up Delivered",
+    "completedDesc": "Refresh or sign back into ChatGPT (Settings → Subscription) to verify your active plan.",
+    "completedDescWithEmail": "Activation completed for {email}. Refresh or sign back into ChatGPT (Settings → Subscription) to verify your active plan."
   }
 }

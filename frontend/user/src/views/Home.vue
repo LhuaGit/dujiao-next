@@ -19,13 +19,22 @@
 
           <h1 class="hero-title text-balance line-clamp-2 max-w-[16em] text-[20px] leading-tight sm:text-2xl font-bold text-white md:text-[40px]">{{ heroTitle }}</h1>
           <p class="mt-2.5 hidden max-w-xl truncate text-[15px] text-white/80 md:block">{{ heroSubtitle }}</p>
-          <button
-            type="button"
-            class="mt-3.5 h-9 w-fit rounded-full bg-neutral-50 px-4 text-sm font-semibold text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:mt-5 md:h-10 md:px-5"
-            @click="goToHeroLink"
-          >
-            {{ heroPrimaryButtonText }}
-          </button>
+          <div class="mt-3.5 flex flex-wrap items-center gap-2.5 md:mt-5">
+            <button
+              type="button"
+              class="h-9 w-fit rounded-full bg-neutral-50 px-4 text-sm font-semibold text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:h-10 md:px-5"
+              @click="goToHeroLink"
+            >
+              {{ heroPrimaryButtonText }}
+            </button>
+            <router-link
+              to="/guide"
+              class="inline-flex h-9 w-fit items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-4 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:h-10 md:px-5"
+            >
+              <BookOpen class="h-4 w-4" aria-hidden="true" />
+              <span>{{ t('nav.guide') }}</span>
+            </router-link>
+          </div>
 
           <!-- 当前项是一条随自动轮播走完的进度条 -->
           <div v-if="bannerCount > 1" class="absolute bottom-2 right-5 flex items-center gap-1.5 md:bottom-5 md:right-7">
@@ -92,12 +101,22 @@
       </div>
     </section>
 
+    <!-- 质保信任条 + 使用指南快捷入口 -->
+    <div class="container mx-auto px-4" :class="showHeroSection ? 'mt-4' : 'pt-24'">
+      <StorefrontTrustBanner />
+    </div>
+
     <ProductCatalog
-      class="pb-14"
-      :class="showHeroSection ? 'pt-5 lg:pt-6' : 'pt-24'"
+      class="pb-14 pt-5 lg:pt-6"
       :layout="isListMode ? 'list' : 'grid'"
       @category-name="seoCategoryName = $event"
     />
+
+    <!-- 购前常见问题 -->
+    <hr class="theme-section-divider mx-4 md:mx-auto md:max-w-6xl" />
+    <div class="container mx-auto px-4 py-12">
+      <StorefrontFaqSection compact />
+    </div>
 
 
     <!-- 大屏且有 banner 时最新动态已并入 hero 右侧，这里只给小屏 / 无 banner 时兜底 -->
@@ -150,7 +169,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Bell, ChevronRight, Newspaper } from 'lucide-vue-next'
+import { Bell, BookOpen, ChevronRight, Newspaper } from 'lucide-vue-next'
 import { postAPI } from '../api'
 import { Badge } from '../components/ui/badge'
 import { getImageUrl } from '../utils/image'
@@ -160,6 +179,8 @@ import { usePageSeo } from '../composables/usePageSeo'
 import { useAppStore } from '../stores/app'
 import ProductCatalog from '../components/ProductCatalog.vue'
 import AnnouncementModal from '../components/AnnouncementModal.vue'
+import StorefrontTrustBanner from '../components/guide/StorefrontTrustBanner.vue'
+import StorefrontFaqSection from '../components/guide/StorefrontFaqSection.vue'
 import { useAnnouncement, type HomeAnnouncement } from '../composables/useAnnouncement'
 
 const router = useRouter()

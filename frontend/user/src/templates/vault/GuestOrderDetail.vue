@@ -71,6 +71,14 @@
         @updated="debouncedLoadOrder()"
       />
 
+      <OrderChatGPTSessionPanel
+        class="mb-[18px]"
+        :order="order"
+        mode="guest"
+        :guest-auth="auth"
+        @updated="debouncedLoadOrder()"
+      />
+
       <VaultOrderBody
         :order="order"
         variant="guest"
@@ -88,6 +96,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import SmsReceivePanel from '../../components/order/SmsReceivePanel.vue'
+import OrderChatGPTSessionPanel from '../../components/order/OrderChatGPTSessionPanel.vue'
 import VaultOrderBody from './components/VaultOrderBody.vue'
 import { useGuestOrderDetail } from '../../composables/useGuestOrderDetail'
 import { isSmsPanelEligible, scrollToSmsPanel } from '../../utils/smsOrder'

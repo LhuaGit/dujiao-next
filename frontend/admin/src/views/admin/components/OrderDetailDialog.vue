@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Package } from 'lucide-vue-next'
+import { Check, Copy, KeyRound, Package } from 'lucide-vue-next'
 import { adminAPI } from '@/api/admin'
 import type { AdminOrder, AdminOrderItem, AdminFulfillment, AdminProcurementOrder, AdminPayment } from '@/api/types'
 import IdCell from '@/components/IdCell.vue'
@@ -28,7 +28,9 @@ import { formatDate, formatMoney, getLocalizedText, hasPositiveAmount } from '@/
 import { providerTypeLabel as providerTypeLabelMap, paymentChannelTypeLabel as paymentChannelTypeLabelMap, formatFeeRate } from '@/utils/paymentChannelDisplay'
 import { resolveSkuCodeFromSnapshot, resolveSkuSpecFromSnapshot } from '@/utils/sku'
 import { adminUrl } from '@/utils/adminBase'
+import { copyText } from '@/utils/clipboard'
 import { confirmAction } from '@/utils/confirm'
+import { notifyError, notifySuccess } from '@/utils/notify'
 import { buildItemRefundAllocation, calcItemProfit, toNumber } from '@/utils/orderProfit'
 
 const props = defineProps<{
@@ -239,13 +241,70 @@ const resolveManualFieldLabel = (field: ManualFormSnapshotField) => {
   return field.key
 }
 
+const CHATGPT_SESSION_KEYS = new Set([
+  'chatgpt_session_raw',
+  'chatgpt_account_email',
+  'chatgpt_plan_type',
+  'chatgpt_account_id',
+  'chatgpt_session_expires_at',
+  'chatgpt_subscription_active_until',
+  'chatgpt_session_submitted_at',
+])
+
+type AdminChatGPTSessionInfo = {
+  raw: string
+  email: string
+  planType: string
+  accountId: string
+  expiresAt: string
+  subscriptionUntil: string
+  submittedAt: string
+}
+
+const copiedSessionKey = ref('')
+
+const extractChatGPTSession = (
+  submission: Record<string, unknown> | null | undefined,
+): AdminChatGPTSessionInfo | null => {
+  if (!submission || typeof submission !== 'object') return null
+  const raw = String(submission.chatgpt_session_raw ?? '').trim()
+  const email = String(submission.chatgpt_account_email ?? '').trim()
+  const planType = String(submission.chatgpt_plan_type ?? '').trim()
+  const accountId = String(submission.chatgpt_account_id ?? '').trim()
+  const expiresAt = String(submission.chatgpt_session_expires_at ?? '').trim()
+  const subscriptionUntil = String(submission.chatgpt_subscription_active_until ?? '').trim()
+  const submittedAt = String(submission.chatgpt_session_submitted_at ?? '').trim()
+  if (!raw && !email && !accountId) return null
+  return { raw, email, planType, accountId, expiresAt, subscriptionUntil, submittedAt }
+}
+
+const handleCopyChatGPTSession = async (key: string, raw: string) => {
+  if (!raw) return
+  try {
+    await copyText(raw)
+    copiedSessionKey.value = key
+    notifySuccess(t('admin.orders.chatgptSessionCopied'))
+    window.setTimeout(() => {
+      if (copiedSessionKey.value === key) copiedSessionKey.value = ''
+    }, 2000)
+  } catch {
+    notifyError(t('admin.orders.chatgptSessionCopyFailed'))
+  }
+}
+
 const manualSubmissionRows = (
   submission: Record<string, unknown> | null | undefined,
   schemaSnapshot?: Record<string, unknown> | null
 ) => {
   if (!submission || typeof submission !== 'object') return []
 
-  const entries = Object.entries(submission).filter(([key]) => String(key).trim() !== '')
+  const hasChatGPTSession = Boolean(extractChatGPTSession(submission))
+  const entries = Object.entries(submission).filter(([key]) => {
+    const trimmed = String(key).trim()
+    if (!trimmed) return false
+    if (hasChatGPTSession && CHATGPT_SESSION_KEYS.has(trimmed)) return false
+    return true
+  })
   if (entries.length === 0) return []
 
   const valueMap = new Map(entries.map(([key, value]) => [String(key), value] as const))
@@ -841,6 +900,51 @@ watch(
                         {{ tag }}
                       </span>
                     </div>
+                    <div
+                      v-if="extractChatGPTSession(item.manual_form_submission)"
+                      class="mt-3 rounded-lg border border-amber-300/70 bg-amber-50/50 p-3 dark:border-amber-700/60 dark:bg-amber-950/20"
+                    >
+                      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                          <KeyRound class="h-3.5 w-3.5" />
+                          <span>{{ t('admin.orders.chatgptSessionTitle') }}</span>
+                          <span
+                            v-if="extractChatGPTSession(item.manual_form_submission)?.planType"
+                            class="rounded-full border border-amber-300 bg-background px-2 py-0.5 text-[11px] font-medium uppercase text-foreground"
+                          >
+                            {{ extractChatGPTSession(item.manual_form_submission)?.planType }}
+                          </span>
+                        </div>
+                        <Button
+                          v-if="extractChatGPTSession(item.manual_form_submission)?.raw"
+                          size="sm"
+                          variant="outline"
+                          class="h-7 px-2.5 text-xs"
+                          @click="handleCopyChatGPTSession(`root-${item.id}`, extractChatGPTSession(item.manual_form_submission)!.raw)"
+                        >
+                          <Check v-if="copiedSessionKey === `root-${item.id}`" class="mr-1 h-3.5 w-3.5 text-emerald-600" />
+                          <Copy v-else class="mr-1 h-3.5 w-3.5" />
+                          {{ copiedSessionKey === `root-${item.id}` ? t('admin.orders.chatgptSessionCopied') : t('admin.orders.chatgptSessionCopyBtn') }}
+                        </Button>
+                      </div>
+                      <div class="space-y-1 text-xs text-muted-foreground">
+                        <div v-if="extractChatGPTSession(item.manual_form_submission)?.email" class="break-words">
+                          <span class="text-foreground">{{ t('admin.orders.chatgptSessionEmail') }}</span>：<span class="break-all font-medium text-foreground">{{ extractChatGPTSession(item.manual_form_submission)?.email }}</span>
+                        </div>
+                        <div v-if="extractChatGPTSession(item.manual_form_submission)?.accountId" class="break-words">
+                          <span class="text-foreground">{{ t('admin.orders.chatgptSessionAccountId') }}</span>：<span class="break-all font-mono">{{ extractChatGPTSession(item.manual_form_submission)?.accountId }}</span>
+                        </div>
+                        <div v-if="extractChatGPTSession(item.manual_form_submission)?.submittedAt">
+                          <span class="text-foreground">{{ t('admin.orders.chatgptSessionSubmittedAt') }}</span>：{{ formatDate(extractChatGPTSession(item.manual_form_submission)?.submittedAt) }}
+                        </div>
+                        <div v-if="extractChatGPTSession(item.manual_form_submission)?.expiresAt">
+                          <span class="text-foreground">{{ t('admin.orders.chatgptSessionExpiresAt') }}</span>：{{ formatDate(extractChatGPTSession(item.manual_form_submission)?.expiresAt) }}
+                        </div>
+                        <div v-if="extractChatGPTSession(item.manual_form_submission)?.subscriptionUntil">
+                          <span class="text-foreground">{{ t('admin.orders.chatgptSessionSubUntil') }}</span>：{{ formatDate(extractChatGPTSession(item.manual_form_submission)?.subscriptionUntil) }}
+                        </div>
+                      </div>
+                    </div>
                     <div v-if="manualSubmissionRows(item.manual_form_submission, item.manual_form_schema_snapshot).length" class="mt-3 rounded-lg border border-border bg-background p-3">
                       <div class="text-xs font-semibold text-muted-foreground mb-2">{{ t('admin.orders.manualSubmissionTitle') }}</div>
                       <div class="space-y-1 text-xs text-muted-foreground">
@@ -933,6 +1037,51 @@ watch(
                             <span class="break-all font-mono text-xs text-foreground">{{ orderItemSkuCodeText(item) }}</span>
                           </div>
                           <div class="mt-1 break-words text-xs text-muted-foreground">{{ t('admin.orders.itemSkuSpec') }}：{{ orderItemSkuSpecText(item) }}</div>
+                        </div>
+                        <div
+                          v-if="extractChatGPTSession(item.manual_form_submission)"
+                          class="mt-3 rounded-lg border border-amber-300/70 bg-amber-50/50 p-3 dark:border-amber-700/60 dark:bg-amber-950/20"
+                        >
+                          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                              <KeyRound class="h-3.5 w-3.5" />
+                              <span>{{ t('admin.orders.chatgptSessionTitle') }}</span>
+                              <span
+                                v-if="extractChatGPTSession(item.manual_form_submission)?.planType"
+                                class="rounded-full border border-amber-300 bg-background px-2 py-0.5 text-[11px] font-medium uppercase text-foreground"
+                              >
+                                {{ extractChatGPTSession(item.manual_form_submission)?.planType }}
+                              </span>
+                            </div>
+                            <Button
+                              v-if="extractChatGPTSession(item.manual_form_submission)?.raw"
+                              size="sm"
+                              variant="outline"
+                              class="h-7 px-2.5 text-xs"
+                              @click="handleCopyChatGPTSession(`child-${child.id}-${item.id}`, extractChatGPTSession(item.manual_form_submission)!.raw)"
+                            >
+                              <Check v-if="copiedSessionKey === `child-${child.id}-${item.id}`" class="mr-1 h-3.5 w-3.5 text-emerald-600" />
+                              <Copy v-else class="mr-1 h-3.5 w-3.5" />
+                              {{ copiedSessionKey === `child-${child.id}-${item.id}` ? t('admin.orders.chatgptSessionCopied') : t('admin.orders.chatgptSessionCopyBtn') }}
+                            </Button>
+                          </div>
+                          <div class="space-y-1 text-xs text-muted-foreground">
+                            <div v-if="extractChatGPTSession(item.manual_form_submission)?.email" class="break-words">
+                              <span class="text-foreground">{{ t('admin.orders.chatgptSessionEmail') }}</span>：<span class="break-all font-medium text-foreground">{{ extractChatGPTSession(item.manual_form_submission)?.email }}</span>
+                            </div>
+                            <div v-if="extractChatGPTSession(item.manual_form_submission)?.accountId" class="break-words">
+                              <span class="text-foreground">{{ t('admin.orders.chatgptSessionAccountId') }}</span>：<span class="break-all font-mono">{{ extractChatGPTSession(item.manual_form_submission)?.accountId }}</span>
+                            </div>
+                            <div v-if="extractChatGPTSession(item.manual_form_submission)?.submittedAt">
+                              <span class="text-foreground">{{ t('admin.orders.chatgptSessionSubmittedAt') }}</span>：{{ formatDate(extractChatGPTSession(item.manual_form_submission)?.submittedAt) }}
+                            </div>
+                            <div v-if="extractChatGPTSession(item.manual_form_submission)?.expiresAt">
+                              <span class="text-foreground">{{ t('admin.orders.chatgptSessionExpiresAt') }}</span>：{{ formatDate(extractChatGPTSession(item.manual_form_submission)?.expiresAt) }}
+                            </div>
+                            <div v-if="extractChatGPTSession(item.manual_form_submission)?.subscriptionUntil">
+                              <span class="text-foreground">{{ t('admin.orders.chatgptSessionSubUntil') }}</span>：{{ formatDate(extractChatGPTSession(item.manual_form_submission)?.subscriptionUntil) }}
+                            </div>
+                          </div>
                         </div>
                         <div v-if="manualSubmissionRows(item.manual_form_submission, item.manual_form_schema_snapshot).length" class="mt-3 rounded-lg border border-border bg-muted/20 p-3">
                           <div class="text-xs font-semibold text-muted-foreground mb-2">{{ t('admin.orders.manualSubmissionTitle') }}</div>

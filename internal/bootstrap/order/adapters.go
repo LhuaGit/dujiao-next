@@ -169,6 +169,15 @@ func (a orderUserQueryAdapter) CancelOrder(orderID uint, userID uint) (*orderdom
 	return order, mapOrderTransportError(err)
 }
 
+func (a orderUserQueryAdapter) ResolveChatGPTSessionEligibleProductIDs(order *orderdomain.Order) map[uint]bool {
+	return a.orders.ResolveChatGPTSessionEligibleProductIDs(order)
+}
+
+func (a orderUserQueryAdapter) SubmitChatGPTSessionForUser(tenant reseller.TenantContext, orderNo string, userID uint, childOrderNo string, itemIndex int, rawSession string) (*orderdomain.Order, error) {
+	order, err := a.orders.SubmitChatGPTSessionForUser(tenant, orderNo, userID, childOrderNo, itemIndex, rawSession)
+	return order, mapOrderTransportError(err)
+}
+
 type orderUserPaymentChannelAdapter struct {
 	payments *paymentapp.PaymentService
 }
@@ -222,6 +231,15 @@ func (a orderGuestQueryAdapter) GetOrderByGuestOrderNoForTenant(tenant reseller.
 
 func (a orderGuestQueryAdapter) GetAnyOrderByGuestOrderNoForTenant(tenant reseller.TenantContext, orderNo, email, password string) (*orderdomain.Order, error) {
 	order, err := a.orders.GetAnyOrderByGuestOrderNoForTenant(tenant, orderNo, email, password)
+	return order, mapOrderTransportError(err)
+}
+
+func (a orderGuestQueryAdapter) ResolveChatGPTSessionEligibleProductIDs(order *orderdomain.Order) map[uint]bool {
+	return a.orders.ResolveChatGPTSessionEligibleProductIDs(order)
+}
+
+func (a orderGuestQueryAdapter) SubmitChatGPTSessionForGuest(tenant reseller.TenantContext, orderNo, email, password, childOrderNo string, itemIndex int, rawSession string) (*orderdomain.Order, error) {
+	order, err := a.orders.SubmitChatGPTSessionForGuest(tenant, orderNo, email, password, childOrderNo, itemIndex, rawSession)
 	return order, mapOrderTransportError(err)
 }
 
@@ -517,6 +535,10 @@ func mapOrderTransportError(err error) error {
 		{orderapp.ErrOrderFetchFailed, ordertransport.ErrOrderFetchFailed},
 		{orderapp.ErrGuestOrderNotFound, ordertransport.ErrGuestOrderNotFound},
 		{orderapp.ErrOrderCancelNotAllowed, ordertransport.ErrOrderCancelNotAllowed},
+		{orderapp.ErrChatGPTSessionInvalid, ordertransport.ErrChatGPTSessionInvalid},
+		{orderapp.ErrChatGPTSessionExpired, ordertransport.ErrChatGPTSessionExpired},
+		{orderapp.ErrChatGPTSessionNotEligible, ordertransport.ErrChatGPTSessionNotEligible},
+		{orderapp.ErrChatGPTSessionOrderLocked, ordertransport.ErrChatGPTSessionOrderLocked},
 		{orderapp.ErrOrderRefundExpired, ordertransport.ErrOrderRefundExpired},
 		{walletcontract.ErrInvalidAmount, ordertransport.ErrWalletInvalidAmount},
 		{walletcontract.ErrRefundExceeded, ordertransport.ErrWalletRefundExceeded},

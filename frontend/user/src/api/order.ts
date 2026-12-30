@@ -58,6 +58,8 @@ export const userOrderAPI = {
         userApi.post(`/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/switch`, {}),
     cancelSMSSession: (orderNo: string, sessionId: number) =>
         userApi.post(`/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/cancel`, {}),
+    submitChatGPTSession: (orderNo: string, data: { child_order_no?: string; item_index?: number; session_json: string }) =>
+        userApi.post(`/orders/${encodeURIComponent(orderNo)}/chatgpt-session`, data),
 }
 
 export const guestOrderAPI = {
@@ -91,6 +93,13 @@ export const guestOrderAPI = {
     cancelSMSSession: (orderNo: string, sessionId: number, data: GuestAuthInput) => {
         const request = withGuestAuth(data)
         return userApi.post(`/guest/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/cancel`, request.payload, request.options)
+    },
+    submitChatGPTSession: (
+        orderNo: string,
+        data: GuestAuthInput & { child_order_no?: string; item_index?: number; session_json: string },
+    ) => {
+        const request = withGuestAuth(data)
+        return userApi.post(`/guest/orders/${encodeURIComponent(orderNo)}/chatgpt-session`, request.payload, request.options)
     },
     createPayment: (data: GuestAuthInput) => {
         const request = withGuestAuth(data)

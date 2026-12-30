@@ -16,6 +16,7 @@ import (
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 	orderriskdomain "github.com/dujiao-next/internal/modules/orderrisk/domain"
 	"github.com/dujiao-next/internal/persistence/gormutil"
+	"github.com/dujiao-next/internal/shared/jsonmap"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -793,6 +794,26 @@ func (r *Store) UpdateFields(id uint, updates map[string]interface{}) error {
 		return nil
 	}
 	return r.db.Model(&orderdomain.Order{}).Where("orders.deleted_at IS NULL AND id = ?", id).Updates(updates).Error
+}
+
+// UpdateOrderItemManualSubmission 更新指定订单项的人工交付表单快照与提交值。
+func (r *Store) UpdateOrderItemManualSubmission(itemID uint, schemaSnapshot, submission jsonmap.JSON, updatedAt time.Time) error {
+	if itemID == 0 {
+		return errors.New("invalid order item id")
+	}
+	payload := &orderdomain.OrderItem{
+		ManualFormSubmissionJSON: submission,
+		UpdatedAt:                updatedAt,
+	}
+	fields := []string{"ManualFormSubmissionJSON", "UpdatedAt"}
+	if len(schemaSnapshot) > 0 {
+		payload.ManualFormSchemaSnapshotJSON = schemaSnapshot
+		fields = append(fields, "ManualFormSchemaSnapshotJSON")
+	}
+	return r.db.Model(&orderdomain.OrderItem{}).
+		Where("deleted_at IS NULL AND id = ?", itemID).
+		Select(fields).
+		Updates(payload).Error
 }
 
 // UpdateChildrenStatus 把所有非目标状态的子订单批量更新为 targetStatus,返回受影响行数。

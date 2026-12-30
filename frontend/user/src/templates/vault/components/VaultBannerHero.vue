@@ -60,6 +60,13 @@
               {{ heroPrimaryButtonText }}
               <ArrowRight class="h-4 w-4" />
             </button>
+            <RouterLink
+              to="/guide"
+              class="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-white/30 bg-white/15 px-5 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/25"
+            >
+              <BookOpen class="h-4 w-4" />
+              {{ t('nav.guide') }}
+            </RouterLink>
           </div>
         </div>
 
@@ -82,7 +89,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, ChevronLeft, ChevronRight, Zap } from 'lucide-vue-next'
+import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Zap } from 'lucide-vue-next'
 import { useBannerCarousel } from '../../../composables/useBannerCarousel'
 
 const { t } = useI18n()

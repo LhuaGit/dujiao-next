@@ -238,3 +238,79 @@ func TestNewOrderDetailNilSafety(t *testing.T) {
 		t.Error("expected nil items")
 	}
 }
+
+func TestOrderDetailChatGPTSessionSanitizationAndEnrichment(t *testing.T) {
+	now := time.Now()
+	order := &orderdomain.Order{
+		ID:      10,
+		OrderNo: "ORD-GPT-1",
+		Status:  "fulfilling",
+		PaidAt:  &now,
+		Children: []orderdomain.Order{
+			{
+				ID:      11,
+				OrderNo: "ORD-GPT-1-01",
+				Status:  "fulfilling",
+				PaidAt:  &now,
+				Items: []orderdomain.OrderItem{
+					{
+						ID:              101,
+						ProductID:       6,
+						FulfillmentType: "manual",
+						ManualFormSubmissionJSON: jsonmap.JSON{
+							"note":                         "hello",
+							"chatgpt_account_email":        "buyer@example.com",
+							"chatgpt_plan_type":            "free",
+							"chatgpt_session_submitted_at": "2026-12-30T03:45:00Z",
+							"chatgpt_session_raw":          `{"accessToken":"SUPER_SECRET_JWT_SHOULD_NOT_LEAK"}`,
+						},
+					},
+				},
+			},
+			{
+				ID:      12,
+				OrderNo: "ORD-GPT-1-02",
+				Status:  "paid",
+				PaidAt:  &now,
+				Items: []orderdomain.OrderItem{
+					{
+						ID:              102,
+						ProductID:       6,
+						FulfillmentType: "manual",
+					},
+				},
+			},
+		},
+	}
+
+	detail := NewOrderDetail(order)
+	EnrichOrderDetailWithChatGPTSession(order, &detail, map[uint]bool{6: true})
+
+	rawBytes, err := json.Marshal(detail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawJSON := string(rawBytes)
+	if strings.Contains(rawJSON, "SUPER_SECRET_JWT_SHOULD_NOT_LEAK") || strings.Contains(rawJSON, "chatgpt_session_raw") {
+		t.Fatalf("raw ChatGPT session token must never leak into buyer OrderDetail JSON: %s", rawJSON)
+	}
+
+	item0 := detail.Children[0].Items[0]
+	if !item0.ChatGPTSessionEligible || item0.ChatGPTSessionStatus != "queued" {
+		t.Fatalf("expected child 0 item queued, got eligible=%v status=%q", item0.ChatGPTSessionEligible, item0.ChatGPTSessionStatus)
+	}
+	if item0.ChatGPTSessionSummary == nil || item0.ChatGPTSessionSummary.Email != "buyer@example.com" || item0.ChatGPTSessionSummary.PlanType != "free" {
+		t.Fatalf("unexpected summary: %+v", item0.ChatGPTSessionSummary)
+	}
+	if item0.ManualFormSubmission["note"] != "hello" {
+		t.Fatalf("expected unrelated manual form fields preserved, got %+v", item0.ManualFormSubmission)
+	}
+	if _, leaked := item0.ManualFormSubmission["chatgpt_session_raw"]; leaked {
+		t.Fatal("chatgpt_session_raw must be removed from buyer ManualFormSubmission")
+	}
+
+	item1 := detail.Children[1].Items[0]
+	if !item1.ChatGPTSessionEligible || item1.ChatGPTSessionStatus != "pending_submission" {
+		t.Fatalf("expected child 1 item pending_submission, got eligible=%v status=%q", item1.ChatGPTSessionEligible, item1.ChatGPTSessionStatus)
+	}
+}

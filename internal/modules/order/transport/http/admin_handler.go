@@ -23,10 +23,14 @@ import (
 )
 
 var (
-	ErrOrderNotFound         = errors.New("order not found")
-	ErrOrderStatusInvalid    = errors.New("order status invalid")
-	ErrGuestOrderNotFound    = errors.New("guest order not found")
-	ErrOrderCancelNotAllowed = errors.New("order cancel not allowed")
+	ErrOrderNotFound             = errors.New("order not found")
+	ErrOrderStatusInvalid        = errors.New("order status invalid")
+	ErrGuestOrderNotFound        = errors.New("guest order not found")
+	ErrOrderCancelNotAllowed     = errors.New("order cancel not allowed")
+	ErrChatGPTSessionInvalid     = errors.New("chatgpt session invalid")
+	ErrChatGPTSessionExpired     = errors.New("chatgpt session expired")
+	ErrChatGPTSessionNotEligible = errors.New("order item not eligible for chatgpt session")
+	ErrChatGPTSessionOrderLocked = errors.New("order cannot accept chatgpt session in current status")
 )
 
 // OrderListFilter 管理端订单列表过滤。

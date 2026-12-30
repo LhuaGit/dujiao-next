@@ -48,6 +48,7 @@
   "nav": {
     "home": "首页",
     "products": "商品中心",
+    "guide": "使用指南",
     "blog": "博客",
     "notice": "公告",
     "about": "关于"
@@ -1819,6 +1820,7 @@
     "phoneLabel": "当前接码手机号",
     "phoneTip": "请将号码填入目标平台触发短信（注意核对国家区号，避免重复填写区号）。",
     "acquiringPhone": "正在分配手机号...",
+    "phoneNotAssigned": "暂未分配到号码",
     "codeLabel": "已收到短信验证码",
     "waitingCodeTitle": "等待短信验证码到达",
     "waitingCodeDesc": "系统每 4 秒自动查询最新短信，也可随时点击右侧按钮立即拉取",
@@ -1877,6 +1879,201 @@
       "switchFailed": "换号失败，请稍后重试",
       "cancelFailed": "取消失败，请稍后重试",
       "copyFailed": "复制失败，请手动复制"
+    },
+    "sessionErrors": {
+      "upstream_temporarily_unavailable": "原因：接码通道暂时繁忙或维护中，未能成功分配号码。",
+      "no_numbers_available": "原因：当前通道及备用地区暂时无可用号码。",
+      "early_cancel_denied": "原因：当前号码仍在最短持有期内，暂不支持提前取消。",
+      "cancel_refused": "原因：当前号码暂时无法取消释放。",
+      "unknown": "原因：接码通道请求异常，暂未能继续处理。"
     }
+  },
+  "guide": {
+    "seoTitle": "使用指南与质保保障",
+    "seoDescription": "ChatGPT 登录信息（Session）两步获取教程、30 天订阅质保与非个人违规封号全额退款政策、自动短信接码指引与购前常见问题。",
+    "navLabel": "使用指南快速跳转",
+    "supportShort": "客服",
+    "supportButton": "联系客服",
+    "supportPopoverTitle": "选择联系方式",
+    "copyShort": "复制",
+    "contactCopied": "联系方式已复制到剪贴板",
+    "sections": {
+      "session": "获取登录信息",
+      "warranty": "质保与售后保障",
+      "sms": "短信接码指引",
+      "faq": "常见问题"
+    },
+    "trustBanner": {
+      "ariaLabel": "商品质保与使用指南",
+      "headline": "官方正规渠道充值，质保 30 天不掉订阅，非个人违规封号全额退款",
+      "subline": "本人账号直充 · 不换号不共享 · 无需提供账号密码",
+      "cta": "为什么可以放心",
+      "guideCardTitle": "ChatGPT 充值与接码指南",
+      "guideCardDesc": "先登录再取信息 · 2 步完成"
+    },
+    "trustModal": {
+      "title": "为什么可以放心",
+      "subtitle": "每一项售后承诺、操作边界与自行核对方式，全部透明写明",
+      "viewGuide": "查看完整使用指南",
+      "gotIt": "我知道了"
+    },
+    "session": {
+      "stepBadge": "第 {current} 步，共 {total} 步",
+      "tabStep1": "1. 取登录信息",
+      "tabStep2": "2. 检测套餐与兑换",
+      "step1Heading": "先登录，再取登录信息",
+      "step1Subtitle": "先确认这个账号能正常打开 ChatGPT；如升级现有套餐或新开通，请登录准备充值的那个目标账号。",
+      "sub1Title": "先在这个浏览器登录 ChatGPT",
+      "sub1Desc": "要登录的是准备升级或充值的那个账号",
+      "openLoginBtn": "打开 ChatGPT 登录",
+      "sub2Title": "登录好了，再打开获取页",
+      "sub2Desc": "刚登录过，拿到的登录信息才是最新的。满屏看不懂的字是正常的。",
+      "openSessionBtn": "打开获取页",
+      "loginFirstTip": "还没登录的，先点上面登录",
+      "copyLink": "复制链接",
+      "linkCopied": "已复制链接",
+      "copiedToast": "获取页链接已复制，请粘贴到已登录 ChatGPT 的浏览器打开",
+      "copyFailed": "复制失败，请手动复制",
+      "whatIsThis": "这是什么？安全吗？",
+      "safetyTitle": "什么是登录信息（Session）？安全吗？",
+      "safetyPoint1": "登录信息是你本次登录 ChatGPT 的临时会话凭证，不是账号密码，仅用于核对邮箱并给当前账号开通会员。",
+      "safetyPoint2": "我们绝不会向你索要 ChatGPT 密码或登录验证码，也无需更换账号或与他人共享。",
+      "safetyPoint3": "请只在官方发货指引的专用充值入口提交登录信息，切勿在普通聊天中发给他人或公开分享。",
+      "goStep2": "已复制，去检测当前套餐",
+      "step2Heading": "检测当前账号套餐，付款后在订单页提交排队",
+      "step2Subtitle": "将刚复制的 Session 粘贴到下方即可本地自动检测账号邮箱与当前套餐（Free / Go / Plus / Pro 等）；真正兑换套餐时请在付款后的订单详情页提交。",
+      "step2Item1Title": "全选并复制获取页的完整内容",
+      "step2Item1Desc": "在刚打开的 session 页面按 Ctrl + A（Mac 按 ⌘ + A）全选，再按 Ctrl + C（或 ⌘ + C）完整复制以 {'{'} 开头、{'}'} 结尾的全部文本。",
+      "step2Item2Title": "付款后在「订单详情页」提交 Session 进入排队",
+      "step2Item2Desc": "购买 ChatGPT 系列商品付款成功后，打开「我的订单」或「游客查单」进入订单详情，粘贴登录信息提交；系统将安全保存在后台并展示「排队中」。",
+      "step2Item3Title": "等待专员充值完成后重新登录核验",
+      "step2Item3Desc": "订单状态变为「已交付」后，刷新或退出重登 ChatGPT → 设置 → 订阅，确认所购套餐已生效（30 天质保自实际开通之日起算）。",
+      "backStep1": "返回第 1 步",
+      "openOrdersBtn": "查看我的订单",
+      "browseProductsBtn": "去查看套餐"
+    },
+    "warranty": {
+      "sectionTitle": "放心用，透明核对",
+      "sectionSubtitle": "把服务怎么做、售后怎么兜底以及你怎么自己验证，全都提前写清楚。",
+      "gpt": {
+        "title": "ChatGPT 会员官方直充保障",
+        "headline": "官方正规渠道充值，质保 30 天不掉订阅，非个人违规封号全额退款",
+        "card1Title": "本人账号 · 不换号不共享",
+        "card2Title": "无需密码 · 凭证更安心",
+        "card3Title": "30 天质保 · 全额退款兜底",
+        "point1": "会员直接开通到你自己的 ChatGPT 账号，保留全部对话记录与配置，不拼车、不共享。",
+        "point2": "全流程无需提供账号密码或验证码，仅使用当次登录信息（Session）完成自助充值。",
+        "point3": "开通后 30 天内若订阅提前失效，或非个人违规使用导致的封号，凭订单号与截图核实后按原付款方式全额退款。",
+        "verify": "你可以自己核对：开通后进入 ChatGPT → 设置 → 订阅，即可看到官方订阅状态；遇掉订阅或异常封号请遮挡隐私后携带订单号联系客服。",
+        "exception": "说明：因个人违规使用导致的封禁（如多人共享同一账号、违反 OpenAI 使用规定）或超出 30 天质保期不在保障范围内，以 OpenAI 官方通知为准。"
+      },
+      "sms": {
+        "title": "自动短信接码保障",
+        "point1": "每笔订单分配专属临时手机号，不与他人共用，付款后直接在订单页实时查看号码与验证码。",
+        "point2": "未收到短信可在冷却后免费换号（最多 6 次）；同一国家连续多次无果系统将自动切换至高成功率备用国家。",
+        "point3": "如遇通道异常或会话超时，请携带订单号联系客服人工核对处理；注册后建议尽快开启验证器（2FA）。"
+      },
+      "order": {
+        "title": "一单一结 · 自动发货与查单",
+        "desc": "全站商品均按单结算，付款后自动发卡或实时拉起接码会话，无需大额预存。登录会员下单自动归档，游客下单也可凭订单号与查单密码随时查询进度与凭证。"
+      }
+    },
+    "sms": {
+      "title": "自动短信接码怎么用？",
+      "subtitle": "付款后全程在本站订单页完成取号、收码与换号，无需跳转第三方接码站。",
+      "step1Title": "选择档位下单付款",
+      "step1Desc": "挑选「高性价比」或「高质量」档位付款，系统自动从高成功率通道分配专属手机号。",
+      "step2Title": "复制号码并等待自动收码",
+      "step2Desc": "将订单页展示的手机号填入目标平台触发短信，页面每 4 秒自动刷新验证码，也可手动点击拉取。",
+      "step3Title": "超时一键换号 · 绑定 2FA",
+      "step3Desc": "若冷却后仍未收到短信可免费换号（连续多次未收码自动切换备用国家）；验证通过后建议尽快绑定 2FA 验证器。"
+    },
+    "faq": {
+      "title": "购前常见问题",
+      "subtitle": "下单前最常被问到的几个问题，先看清楚再买更放心。",
+      "allGuide": "全部使用指南",
+      "items": {
+        "delivery": {
+          "q": "付款后会员怎么到账？需要提供账号密码吗？",
+          "a": "不需要账号密码。付款成功后进入「订单详情页」，按本页指引获取并提交 ChatGPT 登录信息（Session），后台将安全保存并显示「排队中」，专员按顺序为你本人账号完成官方直充，不换号、不共享。"
+        },
+        "warranty": {
+          "q": "官方直充质保多久？掉订阅或封号怎么售后？",
+          "a": "官方正规渠道充值，自实际开通之日起质保 30 天不掉订阅。30 天内若订阅提前失效，或非个人违规使用导致的封号（以 OpenAI 官方通知为准），请保留订单号和遮挡隐私后的状态截图联系客服，核实后按原付款方式全额退款。"
+        },
+        "sessionSecurity": {
+          "q": "获取登录信息（Session）安全吗？为什么满屏都是代码？",
+          "a": "安全。chatgpt.com/api/auth/session 返回的是标准 JSON 格式的当次登录凭证，满屏英文和字符属于正常现象。它不是密码，仅用于核对邮箱并完成本次直充；请只在专用充值入口粘贴，切勿发给无关人员。"
+        },
+        "existingPlan": {
+          "q": "账号已经有会员还能买吗？到期后怎么续费？",
+          "a": "若账号当前仍有生效中的官方订阅，建议先取消自动续订，等原订阅到期恢复免费版后再下单直充（或先咨询客服确认升级规则）。每笔订单均为一次性付款，到期后不会自动扣费，需要时再来下单即可。"
+        },
+        "smsSwitch": {
+          "q": "短信接码一直收不到验证码怎么办？可以换号吗？",
+          "a": "可以。取号后系统每 4 秒自动查询验证码；若冷却期满仍未收到短信或号码被拦截，可点击「更换号码」免费换新号（最多 6 次），同一国家连续多次无果时系统会自动切换到高成功率备用国家。"
+        },
+        "guestOrder": {
+          "q": "没注册直接买的游客订单，换设备后怎么找回？",
+          "a": "下单时请妥善保存订单号、下单邮箱和查单密码，点击顶部「游客查单」即可在任意设备查看卡密与接码进度；建议登录会员下单，所有订单自动归档更不易丢失。"
+        }
+      }
+    },
+    "checker": {
+      "title": "自动检测当前账号套餐",
+      "subtitle": "粘贴刚复制的 session 内容，立即识别账号邮箱与当前套餐（Free / Go / Plus / Pro 等）",
+      "textareaPlaceholder": "在此粘贴 chatgpt.com/api/auth/session 页面复制的全部 JSON 内容...",
+      "clearBtn": "清空",
+      "localOnlyNote": "仅在当前浏览器本地检测，不会上传或保存你的登录信息。真正兑换套餐时请在付款后的订单详情页提交。",
+      "emailLabel": "账号邮箱",
+      "planLabel": "当前套餐",
+      "subUntilLabel": "原订阅到期",
+      "expiresLabel": "凭证有效至",
+      "freePlanHint": "当前为 Free 免费版账号，可直接购买 ChatGPT 系列套餐；付款后在订单详情页提交此登录信息即可进入人工充值排队。",
+      "paidPlanHint": "当前账号已有生效中的 {plan} 套餐；建议确认到期时间后再下单，或联系客服确认升级方案。",
+      "unknownPlanHint": "已识别登录凭证，但未读到明确套餐字段，建议在 ChatGPT 设置中核对当前订阅状态。",
+      "plans": {
+        "free": "Free 免费版",
+        "go": "ChatGPT Go",
+        "plus": "ChatGPT Plus",
+        "pro": "ChatGPT Pro",
+        "team": "ChatGPT Team",
+        "enterprise": "ChatGPT Enterprise",
+        "edu": "ChatGPT Edu",
+        "unknown": "未知套餐"
+      },
+      "errors": {
+        "empty": "请粘贴从获取页复制的完整登录信息",
+        "too_large": "内容长度超出限制，请仅复制 chatgpt.com/api/auth/session 页面原始文本",
+        "invalid_json": "格式不正确，请完整复制以 {'{'} 开头、{'}'} 结尾的 JSON 内容",
+        "missing_token": "未检测到有效登录凭证（accessToken），请先在当前浏览器登录 ChatGPT 后重新打开获取页",
+        "missing_identity": "未识别到 ChatGPT 账号信息，请确认已登录目标账号后重新获取",
+        "expired": "该登录信息已过期，请返回第 1 步重新登录 ChatGPT 后再次获取"
+      }
+    }
+  },
+  "orderChatgptSession": {
+    "title": "ChatGPT 人工直充 · 提交登录信息",
+    "subtitle": "付款后在本页提交目标账号的 ChatGPT 登录信息（Session），后台安全保存并自动进入充值排队",
+    "viewGuide": "获取教程",
+    "statusPending": "待提交登录信息",
+    "statusQueued": "排队中",
+    "statusCompleted": "已交付完成",
+    "step1Link": "1. 打开 ChatGPT 登录",
+    "step2Link": "2. 打开获取页",
+    "textareaPlaceholder": "请粘贴 chatgpt.com/api/auth/session 页面复制的完整 JSON 内容（系统将自动识别账号邮箱与当前套餐）...",
+    "securityNote": "提交后将安全保存在后台供专员人工充值，前台页面不回显原始 Token。",
+    "submitBtn": "提交并进入排队",
+    "submitting": "正在提交...",
+    "submitSuccess": "登录信息已提交，订单已进入人工充值排队",
+    "submitFailed": "提交失败，请检查登录信息格式后重试",
+    "queuedTitle": "已进入人工充值队列 · 排队中",
+    "queuedDesc": "我们已安全保存您的 ChatGPT 登录信息，专员将按排队顺序尽快为您的账号开通套餐，请留意本页状态变化，无需重复下单。",
+    "submittedAtLabel": "提交时间",
+    "resubmitHint": "如果在发货前发现填错账号或 Session 即将过期，可重新提交覆盖。",
+    "resubmitBtn": "重新提交 / 更换账号",
+    "completedTitle": "本单已完成充值交付",
+    "completedDesc": "请刷新或退出重新登录 ChatGPT（设置 → 订阅）核验套餐生效状态。",
+    "completedDescWithEmail": "已为账号 {email} 完成交付，请刷新或退出重新登录 ChatGPT（设置 → 订阅）核验套餐生效状态。"
   }
 }

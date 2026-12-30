@@ -1,6 +1,6 @@
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Bell, Home, Info, LayoutGrid, Newspaper } from 'lucide-vue-next'
+import { Bell, BookOpen, Home, Info, LayoutGrid, Newspaper } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
 import { useNavConfig } from './useNavConfig'
 import { getImageUrl } from '../utils/image'
@@ -77,6 +77,7 @@ export const useFooterConfig = (options: UseFooterConfigOptions = {}) => {
     if (!isListMode.value) {
       items.push({ path: '/products', label: 'nav.products', icon: LayoutGrid })
     }
+    items.push({ path: '/guide', label: 'nav.guide', icon: BookOpen })
     if (blogEnabled.value) {
       items.push({ path: '/blog', label: 'nav.blog', icon: Newspaper })
     }

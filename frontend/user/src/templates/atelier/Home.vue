@@ -68,17 +68,29 @@
                 </p>
 
                 <div class="mt-5 flex flex-wrap items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    class="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-4 text-xs font-semibold transition-all hover:opacity-90"
-                    :class="heroImage
-                      ? 'bg-white text-slate-950'
-                      : 'bg-primary text-primary-foreground shadow-xs'"
-                    @click="goToHeroLink"
-                  >
-                    <span>{{ heroPrimaryButtonText }}</span>
-                    <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      class="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-4 text-xs font-semibold transition-all hover:opacity-90"
+                      :class="heroImage
+                        ? 'bg-white text-slate-950'
+                        : 'bg-primary text-primary-foreground shadow-xs'"
+                      @click="goToHeroLink"
+                    >
+                      <span>{{ heroPrimaryButtonText }}</span>
+                      <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <RouterLink
+                      to="/guide"
+                      class="inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-4 text-xs font-semibold transition-colors"
+                      :class="heroImage
+                        ? 'border-white/30 bg-white/15 text-white backdrop-blur-md hover:bg-white/25'
+                        : 'border-border bg-secondary text-foreground hover:bg-secondary/80'"
+                    >
+                      <BookOpen class="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{{ t('nav.guide') }}</span>
+                    </RouterLink>
+                  </div>
 
                   <div v-if="bannerCount > 1" class="flex items-center gap-1.5">
                     <button
@@ -155,8 +167,14 @@
             </ol>
           </aside>
         </section>
+
+        <StorefrontTrustBanner class="mt-4" />
       </template>
     </AtelierCatalog>
+
+    <div class="mx-auto mt-10 w-full max-w-[1160px] px-4 sm:px-6">
+      <StorefrontFaqSection compact />
+    </div>
 
     <AnnouncementModal
       v-if="activeAnnouncement"
@@ -171,7 +189,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, ChevronRight } from 'lucide-vue-next'
+import { ArrowRight, BookOpen, ChevronRight } from 'lucide-vue-next'
 import { postAPI } from '../../api'
 import { useLocalized } from '../../composables/useProduct'
 import { useBannerCarousel } from '../../composables/useBannerCarousel'
@@ -182,6 +200,8 @@ import { useAppStore } from '../../stores/app'
 import { useAnnouncement, type HomeAnnouncement } from '../../composables/useAnnouncement'
 import AtelierCatalog from './components/AtelierCatalog.vue'
 import AnnouncementModal from '../../components/AnnouncementModal.vue'
+import StorefrontTrustBanner from '../../components/guide/StorefrontTrustBanner.vue'
+import StorefrontFaqSection from '../../components/guide/StorefrontFaqSection.vue'
 
 const { t } = useI18n()
 const { getLocalizedText } = useLocalized()
