@@ -122,3 +122,33 @@ func (c *Consumer) handleSMSCatalogSync(ctx context.Context, _ *asynq.Task) erro
 	}
 	return nil
 }
+
+// handleSemiAutoPoll 处理单笔半自动直充任务的状态查询与自动提交凭证。
+func (c *Consumer) handleSemiAutoPoll(ctx context.Context, task *asynq.Task) error {
+	if c == nil || task == nil || c.SemiAutoService == nil {
+		return nil
+	}
+	var payload queue.SemiAutoPollPayload
+	if err := json.Unmarshal(task.Payload(), &payload); err != nil {
+		logger.Warnw("worker_semiauto_poll_unmarshal_failed", "error", err)
+		return err
+	}
+	if payload.TaskID == 0 {
+		return nil
+	}
+	if _, err := c.SemiAutoService.SyncTask(ctx, payload.TaskID); err != nil {
+		logger.Warnw("worker_semiauto_poll_failed", "task_id", payload.TaskID, "error", err)
+	}
+	return nil
+}
+
+// handleSemiAutoSweep 定时巡检所有到期未完结的半自动直充任务。
+func (c *Consumer) handleSemiAutoSweep(ctx context.Context, _ *asynq.Task) error {
+	if c == nil || c.SemiAutoService == nil {
+		return nil
+	}
+	if _, err := c.SemiAutoService.SweepDueTasks(ctx); err != nil {
+		logger.Warnw("worker_semiauto_sweep_failed", "error", err)
+	}
+	return nil
+}

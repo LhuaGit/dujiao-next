@@ -73,7 +73,7 @@ func (s *Service) ListByUser(userID uint) ([]ItemDetail, error) {
 			_ = s.cartRepo.DeleteByUserProductSKU(userID, item.ProductID, item.SKUID)
 			continue
 		}
-		if strings.TrimSpace(product.FulfillmentType) == constants.FulfillmentTypeManual &&
+		if constants.IsManualLikeFulfillmentType(product.FulfillmentType) &&
 			productdomain.ShouldEnforceManualSKUStock(product, sku) &&
 			productdomain.ManualSKUAvailable(sku) <= 0 {
 			_ = s.cartRepo.DeleteByUserProductSKU(userID, item.ProductID, item.SKUID)
@@ -135,10 +135,10 @@ func (s *Service) UpsertItem(input UpsertItemInput) error {
 	if fulfillmentType == "" {
 		fulfillmentType = constants.FulfillmentTypeManual
 	}
-	if fulfillmentType != constants.FulfillmentTypeManual && fulfillmentType != constants.FulfillmentTypeAuto {
+	if !constants.IsManualLikeFulfillmentType(fulfillmentType) && fulfillmentType != constants.FulfillmentTypeAuto {
 		return contract.ErrFulfillmentInvalid
 	}
-	if fulfillmentType == constants.FulfillmentTypeManual &&
+	if constants.IsManualLikeFulfillmentType(fulfillmentType) &&
 		productdomain.ShouldEnforceManualSKUStock(product, sku) &&
 		productdomain.ManualSKUAvailable(sku) < input.Quantity {
 		return contract.ErrManualStockInsufficient

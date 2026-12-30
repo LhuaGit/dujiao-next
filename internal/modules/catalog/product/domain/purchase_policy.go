@@ -42,6 +42,8 @@ func NormalizeFulfillmentType(raw string) string {
 	switch value {
 	case "", constants.FulfillmentTypeManual:
 		return constants.FulfillmentTypeManual
+	case constants.FulfillmentTypeXXChunManual:
+		return constants.FulfillmentTypeXXChunManual
 	case constants.FulfillmentTypeAuto:
 		return constants.FulfillmentTypeAuto
 	case constants.FulfillmentTypeUpstream:

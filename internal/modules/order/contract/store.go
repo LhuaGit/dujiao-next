@@ -67,6 +67,11 @@ type Store interface {
 	ListRefundRecordsByOrderIDs(orderIDs []uint) ([]orderdomain.OrderRefundRecord, error)
 	ListRefundRecordsAdmin(filter RefundRecordListFilter) ([]orderdomain.OrderRefundRecord, int64, error)
 
+	GetInvoiceRequestByOrderID(orderID uint) (*orderdomain.OrderInvoiceRequest, error)
+	ListInvoiceRequestsByOrderIDs(orderIDs []uint) ([]orderdomain.OrderInvoiceRequest, error)
+	UpsertInvoiceRequest(req *orderdomain.OrderInvoiceRequest) error
+	UpdateInvoiceRequest(req *orderdomain.OrderInvoiceRequest) error
+
 	WithinTransaction(fn func(Transaction) error) error
 }
 

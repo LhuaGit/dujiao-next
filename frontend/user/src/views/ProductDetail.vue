@@ -206,14 +206,29 @@
               </div>
             </div>
 
+            <ProductInvoiceNotice
+              :invoice-supported="product.invoice_supported"
+              :invoice-fee-rate="product.invoice_fee_rate"
+              variant="classic"
+            />
+
             <!-- 自动接码使用流程说明 -->
             <div
               v-if="product.fulfillment_type === 'sms'"
               class="mt-5 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-xs"
             >
-              <div class="mb-2 flex items-center gap-1.5 font-semibold text-foreground">
-                <Smartphone class="h-4 w-4 text-primary" />
-                <span>{{ t('productDetail.smsGuide.title') }}</span>
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 font-semibold text-foreground">
+                  <Smartphone class="h-4 w-4 text-primary" />
+                  <span>{{ t('productDetail.smsGuide.title') }}</span>
+                </div>
+                <router-link
+                  to="/guide#sms-guide"
+                  class="inline-flex items-center gap-0.5 rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-semibold text-primary shadow-2xs ring-1 ring-primary/20 transition-colors hover:bg-primary hover:text-primary-foreground"
+                >
+                  <span>{{ t('productDetail.smsGuide.openGuide') }}</span>
+                  <ChevronRight class="h-3 w-3" aria-hidden="true" />
+                </router-link>
               </div>
               <ol class="list-decimal space-y-1.5 pl-4 leading-relaxed text-muted-foreground">
                 <li>{{ t('productDetail.smsGuide.step1') }}</li>
@@ -221,6 +236,13 @@
                 <li>{{ t('productDetail.smsGuide.step3') }}</li>
               </ol>
             </div>
+
+            <!-- ChatGPT 系列商品使用指南 -->
+            <ProductChatGPTGuideCard
+              v-else-if="isChatGPTSeriesProduct(product)"
+              :fulfillment-type="product.fulfillment_type"
+              variant="classic"
+            />
           </div>
 
           <div v-if="product.content || relatedPosts.length" class="min-w-0 space-y-5 lg:col-span-7 lg:space-y-6">
@@ -308,10 +330,13 @@
 <script setup lang="ts">
 import { computed, ref, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeft, Clock, Link2, Lock, Minus, Plus, RotateCw, ShoppingCart, Smartphone, Tag, UserPlus, Zap } from 'lucide-vue-next'
+import { ArrowLeft, ChevronRight, Clock, Link2, Lock, Minus, Plus, RotateCw, ShoppingCart, Smartphone, Tag, UserPlus, Zap } from 'lucide-vue-next'
 import { getImageUrl } from '../utils/image'
 import { processHtmlForDisplay } from '../utils/content'
+import { isChatGPTSeriesProduct } from '../utils/chatgptSession'
 import { useProductDetail } from '../composables/useProductDetail'
+import ProductChatGPTGuideCard from '../components/guide/ProductChatGPTGuideCard.vue'
+import ProductInvoiceNotice from '../components/product/ProductInvoiceNotice.vue'
 import ProductStage from '../components/product/ProductStage.vue'
 import { resolveDetailPrice } from '../utils/detailPrice'
 import ProductMobileBar from '../components/product/ProductMobileBar.vue'

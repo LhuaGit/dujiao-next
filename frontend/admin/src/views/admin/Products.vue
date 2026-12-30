@@ -220,12 +220,16 @@ const fulfillmentTypeBadgeClass = (product: AdminProduct) => {
   if (product?.fulfillment_type === 'sms') {
     return 'border-cyan-200 bg-cyan-50 text-cyan-700'
   }
+  if (product?.fulfillment_type === 'xxchun-manual') {
+    return 'border-teal-200 bg-teal-50 text-teal-700'
+  }
   return 'border-amber-200 bg-amber-50 text-amber-700'
 }
 
 const fulfillmentTypeBadgeText = (product: AdminProduct) => {
   if (product?.fulfillment_type === 'auto') return t('admin.products.fulfillmentType.auto')
   if (product?.fulfillment_type === 'sms') return t('admin.products.fulfillmentType.sms')
+  if (product?.fulfillment_type === 'xxchun-manual') return t('admin.products.fulfillmentType.xxchunManual')
   return t('admin.products.fulfillmentType.manual')
 }
 
@@ -727,7 +731,15 @@ watch(
                       {{ affiliateBadgeText(product) }}
                     </span>
                     <span
-                      v-if="product.fulfillment_type === 'manual' || product.fulfillment_type === 'sms'"
+                      v-if="product.invoice_supported"
+                      class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300"
+                    >
+                      {{ Number(product.invoice_fee_rate || 0) > 0
+                        ? t('admin.products.invoiceBadgeWithRate', { rate: Number(product.invoice_fee_rate) })
+                        : t('admin.products.invoiceBadge') }}
+                    </span>
+                    <span
+                      v-if="product.fulfillment_type === 'manual' || product.fulfillment_type === 'sms' || product.fulfillment_type === 'xxchun-manual'"
                       class="rounded-full border px-2 py-0.5 text-[11px]"
                       :class="manualStockBadgeClass(product)"
                     >

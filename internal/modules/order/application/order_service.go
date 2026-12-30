@@ -52,6 +52,8 @@ type OrderService struct {
 	riskControlSvc          orderriskcontract.Controller
 	productMappingService   upstreamStockEnsurer
 	smsOrderValidator       smsOrderItemValidator
+	semiAutoNotifier        func(orderID, itemID uint)
+	orderCreatedNotifier    func(order *orderdomain.Order)
 	expireMinutes           int
 }
 
@@ -126,6 +128,22 @@ func (s *OrderService) SetSMSOrderValidator(validator smsOrderItemValidator) {
 		return
 	}
 	s.smsOrderValidator = validator
+}
+
+// SetSemiAutoNotifier 注入买家提交/更新充值凭证后的半自动渠道唤醒回调。
+func (s *OrderService) SetSemiAutoNotifier(fn func(orderID, itemID uint)) {
+	if s == nil {
+		return
+	}
+	s.semiAutoNotifier = fn
+}
+
+// SetOrderCreatedNotifier 注入订单创建成功后的异步通知回调。
+func (s *OrderService) SetOrderCreatedNotifier(fn func(order *orderdomain.Order)) {
+	if s == nil {
+		return
+	}
+	s.orderCreatedNotifier = fn
 }
 
 // NewOrderService 创建订单服务
@@ -426,7 +444,7 @@ func (s *OrderService) previewOrder(input orderCreateParams) (*OrderPreview, err
 			CouponDiscount:     item.CouponDiscount,
 			PromotionDiscount:  item.PromotionDiscount,
 			WholesaleDiscount:  item.WholesaleDiscount,
-			FulfillmentType:    item.FulfillmentType,
+			FulfillmentType:    constants.MaskPublicFulfillmentType(item.FulfillmentType),
 		})
 	}
 	return &OrderPreview{
@@ -645,7 +663,7 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 					return ErrCardSecretInsufficient
 				}
 			}
-			if strings.TrimSpace(plan.Item.FulfillmentType) == constants.FulfillmentTypeManual &&
+			if constants.IsManualLikeFulfillmentType(plan.Item.FulfillmentType) &&
 				plan.SKU != nil &&
 				productdomain.ShouldEnforceManualSKUStock(plan.Product, plan.SKU) {
 				affected, err := productSKURepo.ReserveManualStock(plan.Item.SKUID, plan.Item.Quantity)
@@ -762,9 +780,15 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 	full, err := s.orderStore.GetByID(order.ID)
 	if err == nil && full != nil {
 		FillOrderItemsFromChildren(full)
+		if s.orderCreatedNotifier != nil {
+			s.orderCreatedNotifier(full)
+		}
 		return full, nil
 	}
 	FillOrderItemsFromChildren(order)
+	if s.orderCreatedNotifier != nil {
+		s.orderCreatedNotifier(order)
+	}
 	return order, nil
 }
 

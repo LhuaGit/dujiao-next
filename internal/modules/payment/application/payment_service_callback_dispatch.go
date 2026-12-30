@@ -227,6 +227,7 @@ func (s *PaymentService) enqueueOrderPaidBotNotifyAsync(order *orderdomain.Order
 	if err := s.queue.EnqueueBotNotification(paymentcontract.BotNotification{
 		EventType:      paymentcontract.BotNotificationOrderPaid,
 		OrderID:        order.ID,
+		OrderNo:        strings.TrimSpace(order.OrderNo),
 		TelegramUserID: strings.TrimSpace(identity.ProviderUserID),
 	}); err != nil {
 		log.Warnw("order_paid_notify_bot_enqueue_failed",
@@ -279,7 +280,7 @@ func hasManualFulfillmentItems(order *orderdomain.Order) bool {
 		return false
 	}
 	for _, item := range order.Items {
-		if notificationformat.NormalizeFulfillmentType(item.FulfillmentType) == constants.FulfillmentTypeManual {
+		if constants.IsManualLikeFulfillmentType(notificationformat.NormalizeFulfillmentType(item.FulfillmentType)) {
 			return true
 		}
 	}

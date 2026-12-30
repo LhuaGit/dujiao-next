@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dujiao-next/internal/constants"
 	fulfillmentdomain "github.com/dujiao-next/internal/modules/fulfillment/domain"
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 
@@ -63,29 +64,86 @@ func NewOrderSummaryList(orders []orderdomain.Order) []OrderSummary {
 
 // OrderDetail 订单详情响应（完整字段）
 type OrderDetail struct {
-	OrderNo                  string            `json:"order_no"`
-	GuestEmail               string            `json:"guest_email,omitempty"`
-	GuestLocale              string            `json:"guest_locale,omitempty"`
-	Status                   string            `json:"status"`
-	Currency                 string            `json:"currency"`
-	OriginalAmount           money.Amount      `json:"original_amount"`
-	DiscountAmount           money.Amount      `json:"discount_amount"`
-	MemberDiscountAmount     money.Amount      `json:"member_discount_amount"`
-	PromotionDiscountAmount  money.Amount      `json:"promotion_discount_amount"`
-	WholesaleDiscountAmount  money.Amount      `json:"wholesale_discount_amount"`
-	TotalAmount              money.Amount      `json:"total_amount"`
-	WalletPaidAmount         money.Amount      `json:"wallet_paid_amount"`
-	OnlinePaidAmount         money.Amount      `json:"online_paid_amount"`
-	RefundedAmount           money.Amount      `json:"refunded_amount"`
-	ExpiresAt                *time.Time        `json:"expires_at"`
-	PaidAt                   *time.Time        `json:"paid_at"`
-	CanceledAt               *time.Time        `json:"canceled_at"`
-	CreatedAt                time.Time         `json:"created_at"`
-	AllowedPaymentChannelIDs []uint            `json:"allowed_payment_channel_ids,omitempty"`
-	RefundRecords            []OrderRefundResp `json:"refund_records,omitempty"`
-	Items                    []OrderItemResp   `json:"items,omitempty"`
-	Fulfillment              *FulfillmentResp  `json:"fulfillment,omitempty"`
-	Children                 []OrderDetail     `json:"children,omitempty"`
+	OrderNo                  string                   `json:"order_no"`
+	GuestEmail               string                   `json:"guest_email,omitempty"`
+	GuestLocale              string                   `json:"guest_locale,omitempty"`
+	Status                   string                   `json:"status"`
+	Currency                 string                   `json:"currency"`
+	OriginalAmount           money.Amount             `json:"original_amount"`
+	DiscountAmount           money.Amount             `json:"discount_amount"`
+	MemberDiscountAmount     money.Amount             `json:"member_discount_amount"`
+	PromotionDiscountAmount  money.Amount             `json:"promotion_discount_amount"`
+	WholesaleDiscountAmount  money.Amount             `json:"wholesale_discount_amount"`
+	TotalAmount              money.Amount             `json:"total_amount"`
+	WalletPaidAmount         money.Amount             `json:"wallet_paid_amount"`
+	OnlinePaidAmount         money.Amount             `json:"online_paid_amount"`
+	RefundedAmount           money.Amount             `json:"refunded_amount"`
+	ExpiresAt                *time.Time               `json:"expires_at"`
+	PaidAt                   *time.Time               `json:"paid_at"`
+	CanceledAt               *time.Time               `json:"canceled_at"`
+	CreatedAt                time.Time                `json:"created_at"`
+	AllowedPaymentChannelIDs []uint                   `json:"allowed_payment_channel_ids,omitempty"`
+	RefundRecords            []OrderRefundResp        `json:"refund_records,omitempty"`
+	InvoiceEligible          bool                     `json:"invoice_eligible"`
+	InvoiceFeeRate           money.Amount             `json:"invoice_fee_rate"`
+	InvoiceRequest           *OrderInvoiceRequestResp `json:"invoice_request,omitempty"`
+	Items                    []OrderItemResp          `json:"items,omitempty"`
+	Fulfillment              *FulfillmentResp         `json:"fulfillment,omitempty"`
+	Children                 []OrderDetail            `json:"children,omitempty"`
+}
+
+// OrderInvoiceRequestResp 用户侧订单开票申请响应
+type OrderInvoiceRequestResp struct {
+	ID          uint         `json:"id"`
+	OrderNo     string       `json:"order_no"`
+	InvoiceType string       `json:"invoice_type"`
+	Title       string       `json:"title"`
+	TaxNo       string       `json:"tax_no,omitempty"`
+	Email       string       `json:"email,omitempty"`
+	Remark      string       `json:"remark,omitempty"`
+	FeeRate     money.Amount `json:"fee_rate"`
+	OrderAmount money.Amount `json:"order_amount"`
+	FeeAmount   money.Amount `json:"fee_amount"`
+	Currency    string       `json:"currency"`
+	Status      string       `json:"status"`
+	InvoiceNo   string       `json:"invoice_no,omitempty"`
+	InvoiceURL  string       `json:"invoice_url,omitempty"`
+	AdminNote   string       `json:"admin_note,omitempty"`
+	ProcessedAt *time.Time   `json:"processed_at,omitempty"`
+	CreatedAt   time.Time    `json:"created_at"`
+	UpdatedAt   time.Time    `json:"updated_at"`
+}
+
+// EnrichOrderDetailWithInvoice 为订单详情补齐开票资格、费率与已提交的开票申请。
+func EnrichOrderDetailWithInvoice(detail *OrderDetail, eligible bool, feeRate money.Amount, req *orderdomain.OrderInvoiceRequest) {
+	if detail == nil {
+		return
+	}
+	detail.InvoiceEligible = eligible
+	detail.InvoiceFeeRate = feeRate
+	if req != nil {
+		detail.InvoiceEligible = true
+		detail.InvoiceRequest = &OrderInvoiceRequestResp{
+			ID:          req.ID,
+			OrderNo:     req.OrderNo,
+			InvoiceType: req.InvoiceType,
+			Title:       req.Title,
+			TaxNo:       req.TaxNo,
+			Email:       req.Email,
+			Remark:      req.Remark,
+			FeeRate:     req.FeeRate,
+			OrderAmount: req.OrderAmount,
+			FeeAmount:   req.FeeAmount,
+			Currency:    req.Currency,
+			Status:      req.Status,
+			InvoiceNo:   req.InvoiceNo,
+			InvoiceURL:  req.InvoiceURL,
+			AdminNote:   req.AdminNote,
+			ProcessedAt: req.ProcessedAt,
+			CreatedAt:   req.CreatedAt,
+			UpdatedAt:   req.UpdatedAt,
+		}
+	}
 }
 
 // OrderRefundResp 用户侧订单退款记录响应
@@ -179,6 +237,8 @@ type OrderItemResp struct {
 	PromotionDiscountAmount  money.Amount               `json:"promotion_discount_amount"`
 	WholesaleDiscountAmount  money.Amount               `json:"wholesale_discount_amount"`
 	FulfillmentType          string                     `json:"fulfillment_type"`
+	InvoiceSupported         bool                       `json:"invoice_supported"`
+	InvoiceFeeRate           money.Amount               `json:"invoice_fee_rate"`
 	ManualFormSchemaSnapshot jsonmap.JSON               `json:"manual_form_schema_snapshot"`
 	ManualFormSubmission     jsonmap.JSON               `json:"manual_form_submission"`
 	ChatGPTSessionEligible   bool                       `json:"chatgpt_session_eligible,omitempty"`
@@ -248,7 +308,7 @@ func extractChatGPTSessionSummary(submission jsonmap.JSON) *ChatGPTSessionSummar
 	}
 }
 
-// EnrichOrderDetailWithChatGPTSession 为 ChatGPT 系列人工发货订单项补齐 Session 提交资格与排队状态。
+// EnrichOrderDetailWithChatGPTSession 为 ChatGPT 系列人工/半自动发货订单项补齐 Session 提交资格与排队状态。
 func EnrichOrderDetailWithChatGPTSession(order *orderdomain.Order, detail *OrderDetail, eligibleProductIDs map[uint]bool) {
 	if order == nil || detail == nil {
 		return
@@ -264,7 +324,8 @@ func EnrichOrderDetailWithChatGPTSession(order *orderdomain.Order, detail *Order
 		src := &order.Items[i]
 		dst := &detail.Items[i]
 		summary := extractChatGPTSessionSummary(src.ManualFormSubmissionJSON)
-		eligible := src.FulfillmentType == "manual" && eligibleProductIDs[src.ProductID]
+		eligible := constants.IsSemiAutoManualFulfillmentType(src.FulfillmentType) ||
+			(src.FulfillmentType == constants.FulfillmentTypeManual && eligibleProductIDs[src.ProductID])
 		if !eligible && summary == nil {
 			continue
 		}
@@ -289,10 +350,7 @@ func EnrichOrderDetailWithChatGPTSession(order *orderdomain.Order, detail *Order
 }
 
 func newOrderItemResp(item *orderdomain.OrderItem) OrderItemResp {
-	ft := item.FulfillmentType
-	if ft == "upstream" {
-		ft = "manual"
-	}
+	ft := constants.MaskPublicFulfillmentType(item.FulfillmentType)
 	return OrderItemResp{
 		Title:                    item.TitleJSON,
 		SKUSnapshot:              item.SKUSnapshotJSON,
@@ -307,6 +365,8 @@ func newOrderItemResp(item *orderdomain.OrderItem) OrderItemResp {
 		PromotionDiscountAmount:  item.PromotionDiscount,
 		WholesaleDiscountAmount:  item.WholesaleDiscount,
 		FulfillmentType:          ft,
+		InvoiceSupported:         item.InvoiceSupported,
+		InvoiceFeeRate:           item.InvoiceFeeRate,
 		ManualFormSchemaSnapshot: item.ManualFormSchemaSnapshotJSON,
 		ManualFormSubmission:     sanitizeBuyerManualSubmission(item.ManualFormSubmissionJSON),
 		Instructions:             item.InstructionsJSON,
@@ -325,10 +385,7 @@ type FulfillmentResp struct {
 }
 
 func newFulfillmentResp(f *fulfillmentdomain.Fulfillment) FulfillmentResp {
-	typ := f.Type
-	if typ == "upstream" {
-		typ = "manual"
-	}
+	typ := constants.MaskPublicFulfillmentType(f.Type)
 	return FulfillmentResp{
 		Type:             typ,
 		Status:           f.Status,

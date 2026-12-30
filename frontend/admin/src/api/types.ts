@@ -78,6 +78,8 @@ export interface AdminProduct {
   payment_channel_ids: string
   // 返利比例（%）：缺省/null 继承全站比例，0 表示该商品不参与返利
   affiliate_rate_percent?: string | number | null
+  invoice_supported?: boolean
+  invoice_fee_rate?: string | number
   auto_stock_available: number
   auto_stock_total: number
   auto_stock_locked: number
@@ -109,6 +111,30 @@ export interface AdminNotificationLog {
 }
 
 // --- Order ---
+export interface AdminOrderInvoiceRequest {
+  id: number
+  order_id: number
+  order_no: string
+  user_id?: number
+  invoice_type: 'enterprise' | 'personal' | string
+  title: string
+  tax_no?: string
+  email?: string
+  remark?: string
+  fee_rate: string | number
+  order_amount: string | number
+  fee_amount: string | number
+  currency: string
+  status: 'pending' | 'issued' | 'rejected' | string
+  invoice_no?: string
+  invoice_url?: string
+  admin_note?: string
+  processed_by?: number
+  processed_at?: string
+  created_at: string
+  updated_at: string
+}
+
 export interface AdminOrderItem {
   id: number
   order_id: number
@@ -129,6 +155,8 @@ export interface AdminOrderItem {
   original_total_price: number
   total_price: number
   fulfillment_type: string
+  invoice_supported?: boolean
+  invoice_fee_rate?: string | number
   created_at: string
   promotion_id?: number
   promotion_name?: string
@@ -189,6 +217,9 @@ export interface AdminOrder {
   payments?: AdminPayment[]
   user_display_name?: string
   user_email?: string
+  invoice_eligible?: boolean
+  invoice_fee_rate?: string | number
+  invoice_request?: AdminOrderInvoiceRequest | null
   // 订单详情接口返回：退款时是否按比例冲回成本（仪表盘统计口径）
   refund_reverses_cost?: boolean
 }
@@ -1396,3 +1427,58 @@ export interface AdminSMSSession {
   attempts?: AdminSMSSessionAttempt[]
 }
 
+export interface AdminSemiAutoChannel {
+  id: number
+  channel_type: string
+  name: string
+  base_url: string
+  user_agent: string
+  status: string
+  auto_deliver_on_verify: boolean
+  last_checked_at?: string | null
+  last_check_ok: boolean
+  last_account?: string
+  last_error?: string
+  created_at: string
+  updated_at: string
+  has_cookie: boolean
+  credential_kind?: string
+}
+
+export interface AdminSemiAutoChannelTestResult {
+  ok: boolean
+  account?: string
+  member_id?: string
+  message?: string
+  checked_at: string
+}
+
+export interface AdminSemiAutoTask {
+  id: number
+  order_id: number
+  parent_order_id?: number | null
+  order_no: string
+  order_item_id: number
+  product_id: number
+  sku_id: number
+  channel_type: string
+  external_order_id: string
+  external_order_url: string
+  status: string
+  upstream_state: string
+  upstream_step: string
+  account_email?: string
+  session_submitted: boolean
+  session_submitted_at?: string | null
+  can_confirm_upstream: boolean
+  upstream_confirmed: boolean
+  last_notice?: string
+  last_error?: string
+  poll_count: number
+  last_polled_at?: string | null
+  next_poll_at?: string | null
+  bound_by_admin_id?: number
+  completed_at?: string | null
+  created_at: string
+  updated_at: string
+}

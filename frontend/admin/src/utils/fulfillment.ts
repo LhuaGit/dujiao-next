@@ -2,6 +2,20 @@ import type { TranslateFn } from './status'
 
 export type FulfillmentLabelScope = 'orderDetail' | 'admin.orders'
 
+export const isSemiAutoManualFulfillmentType = (type?: string): boolean => {
+  return String(type || '').trim() === 'xxchun-manual'
+}
+
+export const isManualLikeFulfillmentType = (type?: string): boolean => {
+  const normalized = String(type || '').trim()
+  return normalized === 'manual' || isSemiAutoManualFulfillmentType(normalized)
+}
+
+export const usesManualStockFulfillmentType = (type?: string): boolean => {
+  const normalized = String(type || '').trim()
+  return isManualLikeFulfillmentType(normalized) || normalized === 'sms'
+}
+
 export const fulfillmentTypeLabel = (t: TranslateFn, type?: string, scope: FulfillmentLabelScope = 'orderDetail') => {
   if (!type) return '-'
   const baseKey = `${scope}.fulfillmentTypes`
@@ -9,6 +23,7 @@ export const fulfillmentTypeLabel = (t: TranslateFn, type?: string, scope: Fulfi
     manual: t(`${baseKey}.manual`),
     auto: t(`${baseKey}.auto`),
     sms: t(`${baseKey}.sms`),
+    'xxchun-manual': t(`${baseKey}.xxchunManual`),
   }
   return map[type] || type
 }

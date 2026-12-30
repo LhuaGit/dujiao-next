@@ -56,6 +56,7 @@ func (q *Queue) EnqueueBotNotification(input paymentcontract.BotNotification) er
 	return q.client.EnqueueBotNotify(queue.BotNotifyPayload{
 		EventType:      strings.TrimSpace(input.EventType),
 		OrderID:        input.OrderID,
+		OrderNo:        strings.TrimSpace(input.OrderNo),
 		TelegramUserID: strings.TrimSpace(input.TelegramUserID),
 		RechargeNo:     strings.TrimSpace(input.RechargeNo),
 		Amount:         strings.TrimSpace(input.Amount),

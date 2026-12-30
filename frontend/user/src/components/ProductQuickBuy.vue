@@ -172,6 +172,12 @@
               {{ productDescription }}
             </p>
 
+            <ProductInvoiceNotice
+              :invoice-supported="product.invoice_supported"
+              :invoice-fee-rate="product.invoice_fee_rate"
+              variant="compact"
+            />
+
             <!-- Promotion rules -->
             <div v-if="selectedSkuWholesaleRules.length" class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 dark:border-emerald-800/50 dark:bg-emerald-950/20">
               <div class="mb-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
@@ -344,6 +350,7 @@ import { toast } from '../composables/useToast'
 import { X, Image as ImageIcon, Tag, Minus, Plus, ShoppingCart } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import ProductInvoiceNotice from './product/ProductInvoiceNotice.vue'
 
 const props = defineProps<{
   product: any

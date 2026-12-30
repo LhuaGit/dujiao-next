@@ -15,6 +15,7 @@ const (
 type BotNotification struct {
 	EventType      string
 	OrderID        uint
+	OrderNo        string
 	TelegramUserID string
 	RechargeNo     string
 	Amount         string

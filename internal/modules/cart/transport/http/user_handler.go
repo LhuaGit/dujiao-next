@@ -71,14 +71,8 @@ func (h *UserHandler) GetCart(c *gin.Context) {
 		if item.Product == nil {
 			continue
 		}
-		productFT := item.Product.FulfillmentType
-		if productFT == constants.FulfillmentTypeUpstream {
-			productFT = constants.FulfillmentTypeManual
-		}
-		cartFT := item.FulfillmentType
-		if cartFT == constants.FulfillmentTypeUpstream {
-			cartFT = constants.FulfillmentTypeManual
-		}
+		productFT := constants.MaskPublicFulfillmentType(item.Product.FulfillmentType)
+		cartFT := constants.MaskPublicFulfillmentType(item.FulfillmentType)
 		product := cartpresenter.CartProductResp{
 			Slug:                item.Product.Slug,
 			Title:               item.Product.TitleJSON,

@@ -69,7 +69,7 @@ func (r *Store) GetStockStats(lowStockThreshold int64) (dashboard.StockStatsRow,
 			autoProductActiveSKUs[product.ID] = skuIDs
 			continue
 		}
-		if fulfillmentType != constants.FulfillmentTypeManual {
+		if !constants.IsManualLikeFulfillmentType(fulfillmentType) {
 			continue
 		}
 		available, unlimited := resolveDashboardManualAvailableStock(product)
@@ -269,7 +269,7 @@ func (r *Store) GetInventoryAlertItems(lowStockThreshold int64) ([]dashboard.Inv
 		switch strings.TrimSpace(product.FulfillmentType) {
 		case constants.FulfillmentTypeAuto:
 			result = append(result, collectAutoInventoryAlertRows(product, autoAvailableMap[product.ID], lowStockThreshold)...)
-		case constants.FulfillmentTypeManual:
+		case constants.FulfillmentTypeManual, constants.FulfillmentTypeXXChunManual:
 			result = append(result, collectManualInventoryAlertRows(product, lowStockThreshold)...)
 		case constants.FulfillmentTypeUpstream:
 			result = append(result, collectUpstreamInventoryAlertRows(product, upstreamMappingsByProduct[product.ID], lowStockThreshold)...)

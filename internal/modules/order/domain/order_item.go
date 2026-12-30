@@ -30,6 +30,8 @@ type OrderItem struct {
 	PromotionID                  *uint             `gorm:"index" json:"promotion_id,omitempty"`                                    // 活动价ID
 	PromotionName                string            `gorm:"-" json:"promotion_name,omitempty"`                                      // 活动价名称
 	FulfillmentType              string            `gorm:"not null" json:"fulfillment_type"`                                       // 交付类型
+	InvoiceSupported             bool              `gorm:"not null;default:false" json:"invoice_supported"`                        // 是否支持开票快照
+	InvoiceFeeRate               money.Amount      `gorm:"type:decimal(6,2);not null;default:0" json:"invoice_fee_rate"`           // 开票费率快照（%）
 	ManualFormSchemaSnapshotJSON jsonmap.JSON      `gorm:"type:json" json:"manual_form_schema_snapshot"`                           // 人工交付表单 schema 快照
 	ManualFormSubmissionJSON     jsonmap.JSON      `gorm:"type:json" json:"manual_form_submission"`                                // 人工交付表单提交值
 	InstructionsJSON             jsonmap.JSON      `gorm:"type:json" json:"instructions"`                                          // 交付后使用说明快照（多语言）

@@ -41,6 +41,14 @@ function withGuestAuth(input: GuestAuthInput, options: Record<string, any> = {})
     }
 }
 
+export interface OrderInvoiceRequestPayload {
+    invoice_type?: 'enterprise' | 'personal'
+    title: string
+    tax_no?: string
+    email?: string
+    remark?: string
+}
+
 export const userOrderAPI = {
     preview: (data: any) => userApi.post('/orders/preview', data),
     getPaymentChannels: (data: any) => userApi.post('/order/payment-channels', data),
@@ -60,6 +68,8 @@ export const userOrderAPI = {
         userApi.post(`/orders/${encodeURIComponent(orderNo)}/sms-sessions/${sessionId}/cancel`, {}),
     submitChatGPTSession: (orderNo: string, data: { child_order_no?: string; item_index?: number; session_json: string }) =>
         userApi.post(`/orders/${encodeURIComponent(orderNo)}/chatgpt-session`, data),
+    submitInvoiceRequest: (orderNo: string, data: OrderInvoiceRequestPayload) =>
+        userApi.post(`/orders/${encodeURIComponent(orderNo)}/invoice-request`, data),
 }
 
 export const guestOrderAPI = {
@@ -100,6 +110,17 @@ export const guestOrderAPI = {
     ) => {
         const request = withGuestAuth(data)
         return userApi.post(`/guest/orders/${encodeURIComponent(orderNo)}/chatgpt-session`, request.payload, request.options)
+    },
+    submitInvoiceRequest: (
+        orderNo: string,
+        auth: { email: string; order_password: string },
+        data: OrderInvoiceRequestPayload,
+    ) => {
+        return userApi.post(`/guest/orders/${encodeURIComponent(orderNo)}/invoice-request`, data, {
+            headers: {
+                Authorization: encodeGuestAuthorization(String(auth.email || ''), String(auth.order_password || '')),
+            },
+        })
     },
     createPayment: (data: GuestAuthInput) => {
         const request = withGuestAuth(data)

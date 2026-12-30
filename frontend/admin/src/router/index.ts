@@ -340,6 +340,12 @@ const routes = [
         meta: { permission: 'GET:/admin/sms/sessions' },
       },
       {
+        path: 'semiauto-channels',
+        name: 'semiauto-channels',
+        component: () => import('@/views/admin/SemiAutoChannels.vue'),
+        meta: { permission: 'GET:/admin/semiauto/channels' },
+      },
+      {
         path: 'telegram-bot',
         name: 'telegram-bot',
         component: () => import('@/views/admin/TelegramBot.vue'),

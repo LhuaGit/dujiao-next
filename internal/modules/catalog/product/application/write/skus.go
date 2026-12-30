@@ -203,7 +203,7 @@ func (s *WriteService) normalizeProductSKUInputs(inputs []ProductSKUInput, fulfi
 				return nil, decimal.Zero, 0, productcontract.ErrProductSKUInvalid
 			}
 		}
-		usesManualStock := fulfillmentType == constants.FulfillmentTypeManual || fulfillmentType == constants.FulfillmentTypeSMS
+		usesManualStock := constants.UsesManualStockFulfillmentType(fulfillmentType)
 		keepManualStock := input.ManualStockTotal == nil && usesManualStock
 		manualTotal := 0
 		if input.ManualStockTotal != nil {
@@ -262,7 +262,7 @@ func (s *WriteService) normalizeProductSKUInputs(inputs []ProductSKUInput, fulfi
 	if !hasActive {
 		return nil, decimal.Zero, 0, productcontract.ErrProductSKUInvalid
 	}
-	if fulfillmentType != constants.FulfillmentTypeManual && fulfillmentType != constants.FulfillmentTypeSMS {
+	if !constants.UsesManualStockFulfillmentType(fulfillmentType) {
 		manualStockTotal = 0
 	} else if hasUnlimitedStock {
 		manualStockTotal = constants.ManualStockUnlimited

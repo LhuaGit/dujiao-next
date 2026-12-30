@@ -47,10 +47,15 @@ func (v *publicProductView) toProductResp() productpresenter.Product {
 	productQuantity := v.productStockQuantity()
 	productDisplay := domaincatalog.StorefrontStockPolicy().Display(mode, v.StockStatus, productQuantity)
 
+	isSemiAutoManual := constants.IsSemiAutoManualFulfillmentType(v.Product.FulfillmentType)
 	skus := make([]productpresenter.SKU, 0, len(v.PublicSKUs))
 	for _, sv := range v.PublicSKUs {
 		skuStatus, skuQuantity := v.skuStockState(sv)
 		skuDisplay := domaincatalog.StorefrontStockPolicy().Display(mode, skuStatus, skuQuantity)
+		skuAutoAvailable := sv.AutoStockAvailable
+		if isSemiAutoManual {
+			skuAutoAvailable = int64(sv.ManualStockTotal)
+		}
 		skus = append(skus, productpresenter.SKU{
 			ID:                   sv.ID,
 			SKUCode:              sv.SKUCode,
@@ -58,7 +63,7 @@ func (v *publicProductView) toProductResp() productpresenter.Product {
 			PriceAmount:          sv.PriceAmount,
 			ManualStockTotal:     domaincatalog.MaskStockInt(mode, sv.ManualStockTotal),
 			ManualStockSold:      domaincatalog.MaskSoldCount(mode, sv.ManualStockSold),
-			AutoStockAvailable:   domaincatalog.MaskStockInt64(mode, sv.AutoStockAvailable),
+			AutoStockAvailable:   domaincatalog.MaskStockInt64(mode, skuAutoAvailable),
 			UpstreamStock:        domaincatalog.MaskStockInt(mode, sv.UpstreamStock),
 			StockStatus:          skuStatus,
 			StockDisplayMode:     skuDisplay.Mode,
@@ -93,12 +98,14 @@ func (v *publicProductView) toProductResp() productpresenter.Product {
 		StockRangeMin:        productDisplay.RangeMin,
 		StockRangeMax:        productDisplay.RangeMax,
 		StockQuantityHidden:  productDisplay.QuantityHidden,
-		FulfillmentType:      v.Product.FulfillmentType,
+		FulfillmentType:      constants.MaskPublicFulfillmentType(v.Product.FulfillmentType),
 		ManualFormSchema:     v.Product.ManualFormSchemaJSON,
 		ManualStockAvailable: domaincatalog.MaskStockInt(mode, v.ManualStockAvailable),
 		AutoStockAvailable:   domaincatalog.MaskStockInt64(mode, v.AutoStockAvailable),
 		StockStatus:          v.StockStatus,
 		IsSoldOut:            v.IsSoldOut,
+		InvoiceSupported:     v.Product.InvoiceSupported,
+		InvoiceFeeRate:       v.Product.InvoiceFeeRate,
 		PaymentChannelIDs:    productdomain.DecodePaymentChannelIDs(v.Product.PaymentChannelIDs),
 		Category:             categorypresenter.New(&v.Product.Category),
 		SKUs:                 skus,

@@ -394,7 +394,7 @@ func (h *Handler) GetProductDetail(c *gin.Context) {
 		"stock_range_max":       stockDisplay.RangeMax,
 		"stock_quantity_hidden": stockDisplay.QuantityHidden,
 		"category_name":         resolveLocalizedJSON(product.Category.NameJSON, locale, defaultLocale),
-		"fulfillment_type":      effectiveFT,
+		"fulfillment_type":      constants.MaskPublicFulfillmentType(effectiveFT),
 		"min_purchase_quantity": normalizeChannelMinPurchaseQuantity(product.MinPurchaseQuantity),
 		"max_purchase_quantity": normalizeChannelMaxPurchaseQuantity(product.MaxPurchaseQuantity),
 		"manual_form_schema":    normalizeChannelManualFormSchema(product.ManualFormSchemaJSON, locale, defaultLocale),

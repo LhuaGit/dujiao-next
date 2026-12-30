@@ -55,6 +55,7 @@ func (s *Service) SendTest(ctx context.Context, input contract.TestSendInput) er
 	if strings.TrimSpace(title) == "" {
 		title = "Notification Test"
 	}
+	title, body = ensureOrderNoInNotification(scene, locale, title, body, variables)
 
 	switch channel {
 	case constants.NotificationChannelEmail:
@@ -147,6 +148,7 @@ func (s *Service) dispatchSingleEvent(ctx context.Context, setting settingsmessa
 	if strings.TrimSpace(title) == "" {
 		title = "Notification"
 	}
+	title, body = ensureOrderNoInNotification(payload.EventType, locale, title, body, variables)
 
 	var firstErr error
 	if setting.Channels.Email.Enabled && len(setting.Channels.Email.Recipients) > 0 {
@@ -324,4 +326,45 @@ func notificationVariablesToJSON(data map[string]interface{}) jsonmap.JSON {
 		result[key] = value
 	}
 	return result
+}
+
+func ensureOrderNoInNotification(eventType, locale, title, body string, variables map[string]interface{}) (string, string) {
+	switch strings.ToLower(strings.TrimSpace(eventType)) {
+	case constants.NotificationEventOrderCreated,
+		constants.NotificationEventOrderPaidSuccess,
+		constants.NotificationEventManualFulfillmentPending:
+	default:
+		return title, body
+	}
+	if len(variables) == 0 {
+		return title, body
+	}
+	orderNo := strings.TrimSpace(fmt.Sprintf("%v", variables["order_no"]))
+	if orderNo == "" || orderNo == "<nil>" {
+		return title, body
+	}
+	if !strings.Contains(title, orderNo) {
+		if settingsmessaging.NormalizeNotificationLocale(locale) == constants.LocaleEnUS {
+			title = fmt.Sprintf("%s (%s)", strings.TrimSpace(title), orderNo)
+		} else {
+			title = fmt.Sprintf("%s（%s）", strings.TrimSpace(title), orderNo)
+		}
+	}
+	if !strings.Contains(body, orderNo) {
+		var line string
+		switch settingsmessaging.NormalizeNotificationLocale(locale) {
+		case constants.LocaleZhTW:
+			line = "訂單號：" + orderNo
+		case constants.LocaleEnUS:
+			line = "Order No: " + orderNo
+		default:
+			line = "订单号：" + orderNo
+		}
+		if strings.TrimSpace(body) == "" {
+			body = line
+		} else {
+			body = line + "\n" + body
+		}
+	}
+	return title, body
 }

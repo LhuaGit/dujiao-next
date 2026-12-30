@@ -70,12 +70,14 @@ const notificationData = reactive({
   },
   scenes: {
     wallet_recharge_success: true,
+    order_created: true,
     order_paid_success: true,
     manual_fulfillment_pending: true,
     exception_alert: true,
   },
   templates: {
     wallet_recharge_success: createNotificationSceneTemplate(),
+    order_created: createNotificationSceneTemplate(),
     order_paid_success: createNotificationSceneTemplate(),
     manual_fulfillment_pending: createNotificationSceneTemplate(),
     exception_alert: createNotificationSceneTemplate(),
@@ -154,6 +156,7 @@ const currentChannelTargets = computed(() => {
 
 const testScenes = computed(() => [
   { value: 'wallet_recharge_success', label: t('admin.settings.notification.scenes.walletRechargeSuccess') },
+  { value: 'order_created', label: t('admin.settings.notification.scenes.orderCreated') },
   { value: 'order_paid_success', label: t('admin.settings.notification.scenes.orderPaidSuccess') },
   { value: 'manual_fulfillment_pending', label: t('admin.settings.notification.scenes.manualFulfillmentPending') },
   { value: 'exception_alert', label: t('admin.settings.notification.scenes.exceptionAlert') },
@@ -199,12 +202,14 @@ const fetchSettings = async () => {
 
     const notifScenes = notification.scenes as Record<string, unknown> | undefined
     notificationData.scenes.wallet_recharge_success = !!notifScenes?.wallet_recharge_success
+    notificationData.scenes.order_created = notifScenes?.order_created === undefined ? true : !!notifScenes.order_created
     notificationData.scenes.order_paid_success = !!notifScenes?.order_paid_success
     notificationData.scenes.manual_fulfillment_pending = !!notifScenes?.manual_fulfillment_pending
     notificationData.scenes.exception_alert = !!notifScenes?.exception_alert
 
     const notifTemplates = notification.templates as Record<string, unknown> | undefined
     notificationData.templates.wallet_recharge_success = normalizeNotificationSceneTemplate(notifTemplates?.wallet_recharge_success)
+    notificationData.templates.order_created = normalizeNotificationSceneTemplate(notifTemplates?.order_created)
     notificationData.templates.order_paid_success = normalizeNotificationSceneTemplate(notifTemplates?.order_paid_success)
     notificationData.templates.manual_fulfillment_pending = normalizeNotificationSceneTemplate(notifTemplates?.manual_fulfillment_pending)
     notificationData.templates.exception_alert = normalizeNotificationSceneTemplate(notifTemplates?.exception_alert)
@@ -274,6 +279,7 @@ const notificationChannelLabel = (value: string) => {
 const notificationSceneLabel = (value: string) => {
   const keyMap: Record<string, string> = {
     wallet_recharge_success: 'admin.settings.notification.scenes.walletRechargeSuccess',
+    order_created: 'admin.settings.notification.scenes.orderCreated',
     order_paid_success: 'admin.settings.notification.scenes.orderPaidSuccess',
     manual_fulfillment_pending: 'admin.settings.notification.scenes.manualFulfillmentPending',
     exception_alert: 'admin.settings.notification.scenes.exceptionAlert',

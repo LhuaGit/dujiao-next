@@ -35,6 +35,20 @@ func (s *WriteService) Create(input CreateProductInput) (*productdomain.Product,
 	if err := validateProductAffiliateRate(input.AffiliateRatePercent); err != nil {
 		return nil, err
 	}
+	invoiceSupported := false
+	if input.InvoiceSupported != nil {
+		invoiceSupported = *input.InvoiceSupported
+	}
+	invoiceFeeRate := decimal.Zero
+	if input.InvoiceFeeRate != nil {
+		rateVal := input.InvoiceFeeRate.Decimal.Round(2)
+		if rateVal.LessThan(decimal.Zero) || rateVal.GreaterThan(decimal.NewFromInt(100)) {
+			return nil, productcontract.ErrProductInvoiceFeeRateInvalid
+		}
+		if invoiceSupported {
+			invoiceFeeRate = rateVal
+		}
+	}
 	// 请求未携带比例字段时默认不参与返利（存 0），避免 API 脚本或仍发送旧字段的客户端创建出悄悄跟随全站比例的商品；显式 null 仍表示跟随全站。
 	if !input.AffiliateRatePercentSet {
 		zeroRate := money.FromDecimal(decimal.Zero)
@@ -124,10 +138,12 @@ func (s *WriteService) Create(input CreateProductInput) (*productdomain.Product,
 		ManualStockSold:      0,
 		PaymentChannelIDs:    productdomain.EncodePaymentChannelIDs(paymentChannelIDs),
 		AffiliateRatePercent: input.AffiliateRatePercent,
+		InvoiceSupported:     invoiceSupported,
+		InvoiceFeeRate:       money.FromDecimal(invoiceFeeRate),
 		IsActive:             isActive,
 		SortOrder:            input.SortOrder,
 	}
-	if fulfillmentType == constants.FulfillmentTypeManual {
+	if constants.IsManualLikeFulfillmentType(fulfillmentType) {
 		normalizedSchemaJSON, err := manualform.NormalizeSchema(jsonmap.JSON(input.ManualFormSchemaJSON))
 		if err != nil {
 			return nil, err

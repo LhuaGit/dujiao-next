@@ -1774,9 +1774,27 @@
     "smsSkuTitle": "选择接码档位",
     "smsGuide": {
       "title": "自动接码使用说明",
+      "openGuide": "查看接码指南",
       "step1": "选择上方接码档位并完成支付（每笔订单分配 1 个专属手机号）。",
       "step2": "付款后直接在「订单详情页」即可使用，无需额外卡密或跳转外部接码页。",
       "step3": "系统每 4 秒自动查码，也可点击「获取短信验证码」立即拉取；冷却结束后未收到支持在线换号。"
+    },
+    "chatgptGuide": {
+      "title": "ChatGPT 会员直充 · 怎么用",
+      "openGuide": "查看使用指南",
+      "step1": "直接下单付款，全程无需提供 ChatGPT 账号密码，充到你自己的账号，不换号也不共享。",
+      "step2": "在浏览器登录要充值的 ChatGPT 账号，按使用指南两步复制登录信息（Session），也可先在指南页检测当前账号套餐。",
+      "step3Manual": "付款后进入「订单详情页」提交 Session，系统将自动排队充值，请耐心等候；开通后刷新或重登 ChatGPT 即可生效。",
+      "step3Auto": "付款后在「订单详情页」按指引粘贴登录信息即可自助完成充值；开通后刷新或重登 ChatGPT 即可生效。",
+      "warrantyBrief": "官方正规渠道 · 质保 30 天不掉订阅 · 非个人违规封号全额退款",
+      "viewWarranty": "质保说明"
+    },
+    "invoice": {
+      "supportedTitle": "支持开具发票",
+      "feeRateTag": "开票费率 {rate}%",
+      "freeTag": "免费开票",
+      "supportedWithRateDesc": "本商品支持开具发票（开票费率 {rate}%），支付完成后可在订单详情页填写抬头与税号提交申请。",
+      "supportedFreeDesc": "本商品支持免费开具发票，支付完成后可在订单详情页填写抬头与税号提交申请。"
     },
     "skuRequired": "请选择商品规格后再购买",
     "skuFallback": "默认规格",
@@ -2075,5 +2093,55 @@
     "completedTitle": "本单已完成充值交付",
     "completedDesc": "请刷新或退出重新登录 ChatGPT（设置 → 订阅）核验套餐生效状态。",
     "completedDescWithEmail": "已为账号 {email} 完成交付，请刷新或退出重新登录 ChatGPT（设置 → 订阅）核验套餐生效状态。"
+  },
+  "orderInvoice": {
+    "title": "开票申请",
+    "subtitleWithRate": "本订单支持开具发票，开票费率 {rate}%（预计税费 {fee}）",
+    "subtitleFree": "本订单支持免费开具发票，请填写发票抬头与税号",
+    "status": {
+      "notRequested": "未申请",
+      "pending": "待开票",
+      "issued": "已开票",
+      "rejected": "已驳回"
+    },
+    "editAction": "修改开票信息",
+    "resubmitAction": "修改并重新申请",
+    "issuedBanner": "发票已开具完成，请查收邮箱或通过下方信息获取。",
+    "downloadInvoice": "下载电子发票",
+    "rejectedBanner": "开票申请已被驳回，请核对信息后重新提交。",
+    "pendingBanner": "开票申请已提交，正在等待工作人员处理，处理完成前可修改抬头或税号。",
+    "typeEnterprise": "企业发票",
+    "typePersonal": "个人发票",
+    "optional": "选填",
+    "formHint": "提交后工作人员将按填写信息开具电子发票并发送至接收邮箱。",
+    "cancelAction": "取消",
+    "submitAction": "提交开票申请",
+    "submitting": "提交中...",
+    "submitSuccess": "开票申请已提交，请耐心等待开具",
+    "submitFailed": "提交开票申请失败，请检查填写内容后重试",
+    "fields": {
+      "type": "发票类型",
+      "amount": "开票金额",
+      "feeAmount": "含开票税费",
+      "title": "发票抬头",
+      "taxNo": "纳税人识别号 / 税号",
+      "email": "接收邮箱",
+      "requestedAt": "申请时间",
+      "remark": "备注",
+      "invoiceNo": "发票号码",
+      "adminNote": "处理说明",
+      "rejectReason": "驳回原因"
+    },
+    "placeholders": {
+      "titleEnterprise": "请输入企业/单位全称",
+      "titlePersonal": "请输入个人姓名或“个人”",
+      "taxNo": "请输入企业税号 / 统一社会信用代码",
+      "email": "用于接收电子发票（默认使用下单邮箱）",
+      "remark": "开票内容或其他补充要求（选填）"
+    },
+    "errors": {
+      "titleRequired": "请填写发票抬头",
+      "taxNoRequired": "企业开票必须填写纳税人识别号 / 税号"
+    }
   }
 }

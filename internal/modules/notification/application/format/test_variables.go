@@ -39,6 +39,18 @@ func BuildTestVariables(scene, locale string) map[string]interface{} {
 			"currency":        "USD",
 			"payment_channel": "epay/alipay",
 		}
+	case constants.NotificationEventOrderCreated:
+		return map[string]interface{}{
+			"customer_label":            localizedNotificationText(locale, "张三 <zhangsan@example.com>", "張三 <zhangsan@example.com>", "Alex Zhang <zhangsan@example.com>"),
+			"customer_email":            "zhangsan@example.com",
+			"order_no":                  "DJ202603230001",
+			"amount":                    "299.00",
+			"currency":                  "USD",
+			"order_status":              constants.OrderStatusPendingPayment,
+			"items_summary":             buildNotificationTestOrderItems(locale),
+			"fulfillment_items_summary": buildNotificationTestFulfillmentItems(locale),
+			"delivery_summary":          BuildDeliverySummary(locale, OrderItemCounts{Total: 2, Auto: 1, Manual: 1}),
+		}
 	case constants.NotificationEventOrderPaidSuccess:
 		return map[string]interface{}{
 			"customer_label":            localizedNotificationText(locale, "张三 <zhangsan@example.com>", "張三 <zhangsan@example.com>", "Alex Zhang <zhangsan@example.com>"),

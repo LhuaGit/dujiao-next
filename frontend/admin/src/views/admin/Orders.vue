@@ -175,7 +175,11 @@ const canCreateFulfillment = (order: AdminOrder | null) => {
   if (!order) return false
   if (order.fulfillment) return false
   if (order.parent_id == null && Array.isArray(order.children) && order.children.length > 0) return false
-  if (Array.isArray(order.items) && order.items.length > 0 && !order.items.every((item: AdminOrderItem) => item.fulfillment_type === 'manual')) {
+  if (
+    Array.isArray(order.items) &&
+    order.items.length > 0 &&
+    !order.items.every((item: AdminOrderItem) => item.fulfillment_type === 'manual' || item.fulfillment_type === 'xxchun-manual')
+  ) {
     return false
   }
   return order.status === 'paid' || order.status === 'fulfilling'
@@ -414,9 +418,22 @@ watch(
             <TableCell class="px-4 py-3 text-xs text-muted-foreground hidden xl:table-cell">{{ order.client_ip || '-' }}</TableCell>
             <TableCell class="px-4 py-3 font-mono text-xs text-foreground">{{ formatMoney(order.total_amount, order.currency) }}</TableCell>
             <TableCell class="px-4 py-3">
-              <span class="inline-flex rounded-full border px-2 py-0.5 text-xs" :class="statusClass(order.status)">
-                {{ statusLabel(order.status) }}
-              </span>
+              <div class="flex flex-col items-start gap-1">
+                <span class="inline-flex rounded-full border px-2 py-0.5 text-xs" :class="statusClass(order.status)">
+                  {{ statusLabel(order.status) }}
+                </span>
+                <span
+                  v-if="order.invoice_request"
+                  class="inline-flex rounded-full border px-2 py-0.5 text-[11px]"
+                  :class="order.invoice_request.status === 'issued'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                    : (order.invoice_request.status === 'rejected'
+                      ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300'
+                      : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300')"
+                >
+                  {{ t(`admin.orders.invoice.status.${order.invoice_request.status}`) }}
+                </span>
+              </div>
             </TableCell>
             <TableCell class="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ formatDate(order.created_at) }}</TableCell>
             <TableCell class="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ formatDate(order.updated_at) }}</TableCell>

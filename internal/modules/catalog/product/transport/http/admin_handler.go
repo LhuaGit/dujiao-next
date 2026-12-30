@@ -241,9 +241,11 @@ type CreateProductRequest struct {
 	AffiliateRatePercent json.RawMessage `json:"affiliate_rate_percent"`
 	// IsAffiliateEnabled 是已废弃的旧开关，仅在未携带 affiliate_rate_percent 时生效：
 	// 升级前打开、未刷新的后台页面和旧 API 脚本只会发它，直接忽略会让「关闭返利」静默失效。
-	IsAffiliateEnabled *bool `json:"is_affiliate_enabled"`
-	IsActive           *bool `json:"is_active"`
-	SortOrder          int   `json:"sort_order"`
+	IsAffiliateEnabled *bool           `json:"is_affiliate_enabled"`
+	InvoiceSupported   *bool           `json:"invoice_supported"`
+	InvoiceFeeRate     json.RawMessage `json:"invoice_fee_rate"`
+	IsActive           *bool           `json:"is_active"`
+	SortOrder          int             `json:"sort_order"`
 }
 
 // optionalRate 解析可空的比例字段，区分「未携带」「显式 null」与具体数值。
@@ -328,6 +330,10 @@ func toCreateProductInput(req *CreateProductRequest) (productwrite.CreateProduct
 			rate.amount = &zero
 		}
 	}
+	invoiceRate, err := parseOptionalRate(req.InvoiceFeeRate)
+	if err != nil {
+		return productwrite.CreateProductInput{}, err
+	}
 	skus, err := toProductSKUInputs(req.SKUs)
 	if err != nil {
 		return productwrite.CreateProductInput{}, err
@@ -356,6 +362,8 @@ func toCreateProductInput(req *CreateProductRequest) (productwrite.CreateProduct
 		PaymentChannelIDs:       req.PaymentChannelIDs,
 		AffiliateRatePercent:    rate.amount,
 		AffiliateRatePercentSet: rate.set,
+		InvoiceSupported:        req.InvoiceSupported,
+		InvoiceFeeRate:          invoiceRate.amount,
 		IsActive:                req.IsActive,
 		SortOrder:               req.SortOrder,
 	}, nil
@@ -423,6 +431,10 @@ func (h *AdminProductHandler) CreateProduct(c *gin.Context) {
 		}
 		if errors.Is(err, productcontract.ErrProductAffiliateRateInvalid) {
 			ginutil.RespondError(c, response.CodeBadRequest, "error.product_affiliate_rate_invalid", nil)
+			return
+		}
+		if errors.Is(err, productcontract.ErrProductInvoiceFeeRateInvalid) {
+			ginutil.RespondError(c, response.CodeBadRequest, "error.product_invoice_fee_rate_invalid", nil)
 			return
 		}
 		if errors.Is(err, productcontract.ErrProductSKUHasCardSecretStock) {
@@ -504,6 +516,10 @@ func (h *AdminProductHandler) UpdateProduct(c *gin.Context) {
 		}
 		if errors.Is(err, productcontract.ErrProductAffiliateRateInvalid) {
 			ginutil.RespondError(c, response.CodeBadRequest, "error.product_affiliate_rate_invalid", nil)
+			return
+		}
+		if errors.Is(err, productcontract.ErrProductInvoiceFeeRateInvalid) {
+			ginutil.RespondError(c, response.CodeBadRequest, "error.product_invoice_fee_rate_invalid", nil)
 			return
 		}
 		if errors.Is(err, productcontract.ErrProductSKUHasCardSecretStock) {

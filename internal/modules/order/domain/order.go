@@ -3,6 +3,7 @@ package domain
 import (
 	"time"
 
+	"github.com/dujiao-next/internal/constants"
 	fulfillmentdomain "github.com/dujiao-next/internal/modules/fulfillment/domain"
 	"github.com/dujiao-next/internal/shared/money"
 )
@@ -65,18 +66,14 @@ func (o *Order) StripCostPrice() {
 	}
 }
 
-// MaskUpstreamFulfillmentType 将订单及子订单中的 upstream 交付类型替换为 manual，
-// 避免前台用户感知到上游对接的存在。
+// MaskUpstreamFulfillmentType 将订单及子订单中的内部上游交付类型脱敏（upstream → manual，半自动直充 → auto），
+// 避免前台用户感知到上游对接渠道的存在。
 func (o *Order) MaskUpstreamFulfillmentType() {
-	const upstream = "upstream"
-	const manual = "manual"
 	for i := range o.Items {
-		if o.Items[i].FulfillmentType == upstream {
-			o.Items[i].FulfillmentType = manual
-		}
+		o.Items[i].FulfillmentType = constants.MaskPublicFulfillmentType(o.Items[i].FulfillmentType)
 	}
-	if o.Fulfillment != nil && o.Fulfillment.Type == upstream {
-		o.Fulfillment.Type = manual
+	if o.Fulfillment != nil {
+		o.Fulfillment.Type = constants.MaskPublicFulfillmentType(o.Fulfillment.Type)
 	}
 	for i := range o.Children {
 		o.Children[i].MaskUpstreamFulfillmentType()
@@ -91,4 +88,34 @@ func (o *Order) TruncateFulfillmentPayload() {
 	for i := range o.Children {
 		o.Children[i].TruncateFulfillmentPayload()
 	}
+}
+
+// OrderInvoiceRequest 订单开票申请表
+type OrderInvoiceRequest struct {
+	ID          uint         `gorm:"primarykey" json:"id"`                                               // 主键
+	OrderID     uint         `gorm:"not null;uniqueIndex" json:"order_id"`                               // 关联订单ID（每笔订单一条申请）
+	OrderNo     string       `gorm:"type:varchar(64);not null;index" json:"order_no"`                    // 关联订单号
+	UserID      uint         `gorm:"not null;default:0;index" json:"user_id,omitempty"`                  // 用户ID（游客为0）
+	InvoiceType string       `gorm:"type:varchar(20);not null;default:'enterprise'" json:"invoice_type"` // 发票类型（enterprise/personal）
+	Title       string       `gorm:"type:varchar(200);not null" json:"title"`                            // 发票抬头
+	TaxNo       string       `gorm:"type:varchar(64)" json:"tax_no"`                                     // 纳税人识别号/税号（企业必填）
+	Email       string       `gorm:"type:varchar(160)" json:"email"`                                     // 接收邮箱
+	Remark      string       `gorm:"type:varchar(500)" json:"remark"`                                    // 买家备注
+	FeeRate     money.Amount `gorm:"type:decimal(6,2);not null;default:0" json:"fee_rate"`               // 开票费率（%）
+	OrderAmount money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"order_amount"`          // 开票基准金额
+	FeeAmount   money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"fee_amount"`            // 开票税费金额
+	Currency    string       `gorm:"type:varchar(16);not null;default:'CNY'" json:"currency"`            // 币种
+	Status      string       `gorm:"type:varchar(20);not null;default:'pending';index" json:"status"`    // 状态（pending/issued/rejected）
+	InvoiceNo   string       `gorm:"type:varchar(128)" json:"invoice_no"`                                // 发票号码
+	InvoiceURL  string       `gorm:"type:varchar(500)" json:"invoice_url"`                               // 电子发票下载链接
+	AdminNote   string       `gorm:"type:varchar(500)" json:"admin_note"`                                // 管理员处理/驳回备注
+	ProcessedBy uint         `gorm:"not null;default:0" json:"processed_by,omitempty"`                   // 处理管理员ID
+	ProcessedAt *time.Time   `json:"processed_at,omitempty"`                                             // 处理时间
+	CreatedAt   time.Time    `gorm:"index" json:"created_at"`                                            // 创建时间
+	UpdatedAt   time.Time    `json:"updated_at"`                                                         // 更新时间
+}
+
+// TableName 指定表名
+func (OrderInvoiceRequest) TableName() string {
+	return "order_invoice_requests"
 }

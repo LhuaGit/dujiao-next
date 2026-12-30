@@ -44,6 +44,10 @@ const (
 	TaskTelegramBroadcast = constants.TaskTelegramBroadcast
 	// TaskSMSCatalogSync 接码动态档位周期同步任务
 	TaskSMSCatalogSync = constants.TaskSMSCatalogSync
+	// TaskSemiAutoPoll 半自动直充单任务轮询
+	TaskSemiAutoPoll = constants.TaskSemiAutoPoll
+	// TaskSemiAutoSweep 半自动直充定时兜底巡检
+	TaskSemiAutoSweep = constants.TaskSemiAutoSweep
 )
 
 // WalletRechargeRefundEmailPayload 钱包充值退款邮件载荷，退款流水用于定位本次退款金额与备注。
@@ -250,6 +254,7 @@ func NewDownstreamCallbackTask(payload DownstreamCallbackPayload) (*asynq.Task, 
 type BotNotifyPayload struct {
 	EventType      string `json:"event_type,omitempty"`
 	OrderID        uint   `json:"order_id"`
+	OrderNo        string `json:"order_no,omitempty"`
 	TelegramUserID string `json:"telegram_user_id"`
 	RechargeNo     string `json:"recharge_no,omitempty"`
 	Amount         string `json:"amount,omitempty"`
@@ -257,6 +262,8 @@ type BotNotifyPayload struct {
 }
 
 const (
+	// BotNotifyEventOrderCreated 订单创建通知事件。
+	BotNotifyEventOrderCreated = "order_created"
 	// BotNotifyEventOrderPaid 订单支付成功通知事件。
 	BotNotifyEventOrderPaid = "order_paid"
 	// BotNotifyEventOrderFulfilled 订单交付通知事件。
@@ -286,4 +293,23 @@ func NewTelegramBroadcastTask(payload TelegramBroadcastPayload) (*asynq.Task, er
 		return nil, err
 	}
 	return asynq.NewTask(TaskTelegramBroadcast, body), nil
+}
+
+// SemiAutoPollPayload 半自动直充单任务轮询载荷。
+type SemiAutoPollPayload struct {
+	TaskID uint `json:"task_id"`
+}
+
+// NewSemiAutoPollTask 创建半自动直充单任务轮询任务。
+func NewSemiAutoPollTask(payload SemiAutoPollPayload) (*asynq.Task, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	return asynq.NewTask(TaskSemiAutoPoll, body), nil
+}
+
+// NewSemiAutoSweepTask 创建半自动直充周期兜底巡检任务。
+func NewSemiAutoSweepTask() *asynq.Task {
+	return asynq.NewTask(TaskSemiAutoSweep, nil)
 }

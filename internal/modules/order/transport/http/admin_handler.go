@@ -16,8 +16,10 @@ import (
 
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
 
+	"github.com/dujiao-next/internal/logger"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
+	"github.com/dujiao-next/internal/shared/money"
 
 	"github.com/gin-gonic/gin"
 )
@@ -31,7 +33,23 @@ var (
 	ErrChatGPTSessionExpired     = errors.New("chatgpt session expired")
 	ErrChatGPTSessionNotEligible = errors.New("order item not eligible for chatgpt session")
 	ErrChatGPTSessionOrderLocked = errors.New("order cannot accept chatgpt session in current status")
+	ErrOrderInvoiceNotEligible   = errors.New("order not eligible for invoice")
+	ErrOrderInvoiceOrderUnpaid   = errors.New("order must be paid before requesting invoice")
+	ErrOrderInvoiceTypeInvalid   = errors.New("order invoice type invalid")
+	ErrOrderInvoiceTitleRequired = errors.New("order invoice title required")
+	ErrOrderInvoiceTaxNoRequired = errors.New("order invoice tax number required")
+	ErrOrderInvoiceLocked        = errors.New("order invoice request already issued")
+	ErrOrderInvoiceNotFound      = errors.New("order invoice request not found")
+	ErrOrderInvoiceStatusInvalid = errors.New("order invoice status invalid")
 )
+
+// AdminUpdateOrderInvoiceRequest 管理端更新开票申请请求体。
+type AdminUpdateOrderInvoiceRequest struct {
+	Status     string `json:"status" binding:"required"`
+	InvoiceNo  string `json:"invoice_no"`
+	InvoiceURL string `json:"invoice_url"`
+	AdminNote  string `json:"admin_note"`
+}
 
 // OrderListFilter 管理端订单列表过滤。
 type OrderListFilter struct {
@@ -54,6 +72,10 @@ type OrderQuery interface {
 	ListOrdersForAdmin(filter OrderListFilter) ([]orderdomain.Order, int64, error)
 	GetOrderForAdmin(orderID uint) (*orderdomain.Order, error)
 	UpdateOrderStatus(orderID uint, status string) (*orderdomain.Order, error)
+	ResolveInvoiceEligibility(order *orderdomain.Order) (bool, money.Amount)
+	GetOrderInvoiceRequest(orderID uint) (*orderdomain.OrderInvoiceRequest, error)
+	ListOrderInvoiceRequestsByOrderIDs(orderIDs []uint) ([]orderdomain.OrderInvoiceRequest, error)
+	UpdateInvoiceRequestForAdmin(orderID uint, adminID uint, input AdminUpdateOrderInvoiceRequest) (*orderdomain.OrderInvoiceRequest, error)
 }
 
 // UserDirectory 用户目录端口。
@@ -125,8 +147,9 @@ func NewAdminHandler(
 // AdminOrderListItem 管理端订单列表返回
 type AdminOrderListItem struct {
 	orderdomain.Order
-	UserEmail       string `json:"user_email,omitempty"`
-	UserDisplayName string `json:"user_display_name,omitempty"`
+	UserEmail       string                           `json:"user_email,omitempty"`
+	UserDisplayName string                           `json:"user_display_name,omitempty"`
+	InvoiceRequest  *orderdomain.OrderInvoiceRequest `json:"invoice_request,omitempty"`
 }
 
 // AdminOrderPaymentItem 管理端订单详情中的支付项
@@ -139,11 +162,14 @@ type AdminOrderPaymentItem struct {
 // AdminOrderDetail 管理端订单详情返回
 type AdminOrderDetail struct {
 	orderdomain.Order
-	UserEmail       string                  `json:"user_email,omitempty"`
-	UserDisplayName string                  `json:"user_display_name,omitempty"`
-	CouponCode      string                  `json:"coupon_code,omitempty"`
-	PromotionName   string                  `json:"promotion_name,omitempty"`
-	Payments        []AdminOrderPaymentItem `json:"payments,omitempty"`
+	UserEmail       string                           `json:"user_email,omitempty"`
+	UserDisplayName string                           `json:"user_display_name,omitempty"`
+	CouponCode      string                           `json:"coupon_code,omitempty"`
+	PromotionName   string                           `json:"promotion_name,omitempty"`
+	Payments        []AdminOrderPaymentItem          `json:"payments,omitempty"`
+	InvoiceEligible bool                             `json:"invoice_eligible"`
+	InvoiceFeeRate  money.Amount                     `json:"invoice_fee_rate"`
+	InvoiceRequest  *orderdomain.OrderInvoiceRequest `json:"invoice_request,omitempty"`
 	// RefundReversesCost 为 true 时，订单详情利润在退款时按比例冲回成本。
 	RefundReversesCost bool `json:"refund_reverses_cost"`
 }
@@ -214,6 +240,22 @@ func (h *AdminHandler) AdminListOrders(c *gin.Context) {
 		}
 	}
 
+	orderIDs := make([]uint, 0, len(orders))
+	for _, order := range orders {
+		orderIDs = append(orderIDs, order.ID)
+	}
+	invoiceMap := make(map[uint]*orderdomain.OrderInvoiceRequest, len(orderIDs))
+	if len(orderIDs) > 0 {
+		if invoiceReqs, invErr := h.orders.ListOrderInvoiceRequestsByOrderIDs(orderIDs); invErr != nil {
+			logger.Warnw("admin_list_orders_invoice_fetch_failed", "error", invErr)
+		} else {
+			for i := range invoiceReqs {
+				reqCopy := invoiceReqs[i]
+				invoiceMap[reqCopy.OrderID] = &reqCopy
+			}
+		}
+	}
+
 	items := make([]AdminOrderListItem, 0, len(orders))
 	for _, order := range orders {
 		var email, displayName string
@@ -225,6 +267,7 @@ func (h *AdminHandler) AdminListOrders(c *gin.Context) {
 			Order:           order,
 			UserEmail:       email,
 			UserDisplayName: displayName,
+			InvoiceRequest:  invoiceMap[order.ID],
 		})
 	}
 
@@ -365,6 +408,15 @@ func (h *AdminHandler) AdminGetOrder(c *gin.Context) {
 		})
 	}
 
+	invoiceEligible, invoiceFeeRate := h.orders.ResolveInvoiceEligibility(order)
+	invoiceRequest, invErr := h.orders.GetOrderInvoiceRequest(order.ID)
+	if invErr != nil {
+		logger.Warnw("admin_get_order_invoice_fetch_failed", "order_id", order.ID, "error", invErr)
+	}
+	if invoiceRequest != nil {
+		invoiceEligible = true
+	}
+
 	order.TruncateFulfillmentPayload()
 	response.Success(c, AdminOrderDetail{
 		Order:           *order,
@@ -373,6 +425,9 @@ func (h *AdminHandler) AdminGetOrder(c *gin.Context) {
 		CouponCode:      couponCode,
 		PromotionName:   promotionName,
 		Payments:        paymentItems,
+		InvoiceEligible: invoiceEligible,
+		InvoiceFeeRate:  invoiceFeeRate,
+		InvoiceRequest:  invoiceRequest,
 
 		RefundReversesCost: h.accounting.RefundReversesCost(),
 	})
@@ -449,4 +504,27 @@ func (h *AdminHandler) AdminUpdateOrderStatus(c *gin.Context) {
 	}
 
 	response.Success(c, order)
+}
+
+// AdminUpdateOrderInvoiceRequest 管理端处理订单开票申请（标记已开票/驳回/重开）。
+func (h *AdminHandler) AdminUpdateOrderInvoiceRequest(c *gin.Context) {
+	orderID, err := ginutil.ParseParamUint(c, "id")
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_item_invalid", nil)
+		return
+	}
+
+	var req AdminUpdateOrderInvoiceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+
+	adminID, _ := ginutil.GetAdminID(c)
+	updated, err := h.orders.UpdateInvoiceRequestForAdmin(orderID, adminID, req)
+	if err != nil {
+		respondOrderInvoiceError(c, err)
+		return
+	}
+	response.Success(c, updated)
 }

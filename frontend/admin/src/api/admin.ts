@@ -460,6 +460,10 @@ export const adminAPI = {
   getOrders: (params?: Record<string, unknown>) => api.get('/admin/orders', { params }),
   getOrder: (id: number) => api.get(`/admin/orders/${id}`),
   updateOrderStatus: (id: number, data: { status: string }) => api.patch(`/admin/orders/${id}`, data),
+  updateOrderInvoiceRequest: (
+    orderId: number,
+    data: { status: string; invoice_no?: string; invoice_url?: string; admin_note?: string },
+  ) => api.put(`/admin/orders/${orderId}/invoice-request`, data),
   createFulfillment: (data: Partial<AdminFulfillment>) => api.post('/admin/fulfillments', data),
   downloadFulfillment: (orderId: number) => api.get(`/admin/orders/${orderId}/fulfillment/download`, { blob: true }),
   getPayments: (params?: Record<string, unknown>) => api.get('/admin/payments', { params }),
@@ -742,4 +746,16 @@ export const adminAPI = {
   pollSMSSession: (id: number) => api.post(`/admin/sms/sessions/${id}/poll`),
   retrySMSSession: (id: number) => api.post(`/admin/sms/sessions/${id}/retry`),
   cancelSMSSession: (id: number) => api.post(`/admin/sms/sessions/${id}/cancel`),
+
+  // 半自动直充渠道与订单关联任务
+  getSemiAutoChannels: () => api.get('/admin/semiauto/channels'),
+  updateSemiAutoChannel: (channelType: string, data: Record<string, unknown>) =>
+    api.put(`/admin/semiauto/channels/${encodeURIComponent(channelType)}`, data),
+  testSemiAutoChannel: (channelType: string) =>
+    api.post(`/admin/semiauto/channels/${encodeURIComponent(channelType)}/test`),
+  getOrderSemiAutoTasks: (orderId: number) => api.get(`/admin/semiauto/orders/${orderId}/tasks`),
+  bindOrderSemiAutoTask: (orderId: number, data: { order_item_id?: number; external_order_ref: string }) =>
+    api.post(`/admin/semiauto/orders/${orderId}/bind`, data),
+  syncSemiAutoTask: (taskId: number) => api.post(`/admin/semiauto/tasks/${taskId}/sync`),
+  confirmSemiAutoUpstream: (taskId: number) => api.post(`/admin/semiauto/tasks/${taskId}/confirm-upstream`),
 }

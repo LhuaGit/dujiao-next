@@ -94,6 +94,13 @@
           @updated="debouncedLoadOrder()"
         />
 
+        <OrderInvoicePanel
+          :order="order"
+          mode="guest"
+          :guest-auth="auth"
+          @updated="debouncedLoadOrder()"
+        />
+
         <AtelierOrderBody
           :order="order"
           :status-label="statusLabel"
@@ -138,6 +145,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import SmsReceivePanel from '../../components/order/SmsReceivePanel.vue'
 import OrderChatGPTSessionPanel from '../../components/order/OrderChatGPTSessionPanel.vue'
+import OrderInvoicePanel from '../../components/order/OrderInvoicePanel.vue'
 import AtelierOrderBody from './components/AtelierOrderBody.vue'
 import { useGuestOrderDetail } from '../../composables/useGuestOrderDetail'
 import { isSmsPanelEligible, scrollToSmsPanel } from '../../utils/smsOrder'

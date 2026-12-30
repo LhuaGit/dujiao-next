@@ -49,6 +49,7 @@ import {
   ImageIcon,
   Smartphone,
   MessageSquareText,
+  Zap,
 } from 'lucide-vue-next'
 import { Menu } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
@@ -472,6 +473,12 @@ const navGroups = computed<NavGroup[]>(() => {
           to: '/sms-sessions',
           icon: MessageSquareText,
           permission: 'GET:/admin/sms/sessions',
+        },
+        {
+          label: t('admin.navItems.semiAutoChannels'),
+          to: '/semiauto-channels',
+          icon: Zap,
+          permission: 'GET:/admin/semiauto/channels',
         },
       ],
     },

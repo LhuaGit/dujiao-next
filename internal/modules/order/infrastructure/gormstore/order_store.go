@@ -882,3 +882,83 @@ func (r *Store) GetByIDForUpdateWithChildren(id uint) (*orderdomain.Order, error
 	}
 	return &order, nil
 }
+
+// GetInvoiceRequestByOrderID 按订单 ID 查询开票申请。
+func (r *Store) GetInvoiceRequestByOrderID(orderID uint) (*orderdomain.OrderInvoiceRequest, error) {
+	if orderID == 0 {
+		return nil, nil
+	}
+	var req orderdomain.OrderInvoiceRequest
+	if err := r.db.Where("order_id = ?", orderID).First(&req).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &req, nil
+}
+
+// ListInvoiceRequestsByOrderIDs 按订单 ID 列表批量查询开票申请。
+func (r *Store) ListInvoiceRequestsByOrderIDs(orderIDs []uint) ([]orderdomain.OrderInvoiceRequest, error) {
+	if len(orderIDs) == 0 {
+		return []orderdomain.OrderInvoiceRequest{}, nil
+	}
+	var items []orderdomain.OrderInvoiceRequest
+	if err := r.db.Where("order_id IN ?", orderIDs).Find(&items).Error; err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// UpsertInvoiceRequest 新增或更新订单开票申请（兼容 SQLite 与 PostgreSQL）。
+func (r *Store) UpsertInvoiceRequest(req *orderdomain.OrderInvoiceRequest) error {
+	if req == nil || req.OrderID == 0 {
+		return nil
+	}
+	var existing orderdomain.OrderInvoiceRequest
+	err := r.db.Where("order_id = ?", req.OrderID).First(&existing).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return r.db.Create(req).Error
+		}
+		return err
+	}
+	req.ID = existing.ID
+	req.CreatedAt = existing.CreatedAt
+	return r.db.Model(&orderdomain.OrderInvoiceRequest{}).
+		Where("id = ?", existing.ID).
+		Updates(map[string]interface{}{
+			"order_no":     req.OrderNo,
+			"user_id":      req.UserID,
+			"invoice_type": req.InvoiceType,
+			"title":        req.Title,
+			"tax_no":       req.TaxNo,
+			"email":        req.Email,
+			"remark":       req.Remark,
+			"fee_rate":     req.FeeRate,
+			"order_amount": req.OrderAmount,
+			"fee_amount":   req.FeeAmount,
+			"currency":     req.Currency,
+			"status":       req.Status,
+			"admin_note":   req.AdminNote,
+			"updated_at":   req.UpdatedAt,
+		}).Error
+}
+
+// UpdateInvoiceRequest 更新订单开票申请状态及管理员回填信息。
+func (r *Store) UpdateInvoiceRequest(req *orderdomain.OrderInvoiceRequest) error {
+	if req == nil || req.ID == 0 {
+		return nil
+	}
+	return r.db.Model(&orderdomain.OrderInvoiceRequest{}).
+		Where("id = ?", req.ID).
+		Updates(map[string]interface{}{
+			"status":       req.Status,
+			"invoice_no":   req.InvoiceNo,
+			"invoice_url":  req.InvoiceURL,
+			"admin_note":   req.AdminNote,
+			"processed_by": req.ProcessedBy,
+			"processed_at": req.ProcessedAt,
+			"updated_at":   req.UpdatedAt,
+		}).Error
+}

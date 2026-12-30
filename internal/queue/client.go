@@ -247,6 +247,27 @@ func (c *Client) EnqueueTelegramBroadcast(payload TelegramBroadcastPayload, opts
 	return err
 }
 
+// EnqueueSemiAutoPoll 入队半自动直充任务延迟轮询。
+func (c *Client) EnqueueSemiAutoPoll(taskID uint, delay time.Duration) error {
+	if !c.Enabled() || taskID == 0 {
+		return nil
+	}
+	if delay < 0 {
+		delay = 0
+	}
+	task, err := NewSemiAutoPollTask(SemiAutoPollPayload{TaskID: taskID})
+	if err != nil {
+		return err
+	}
+	options := []asynq.Option{
+		asynq.Queue(c.defaultQueue),
+		asynq.ProcessIn(delay),
+		asynq.MaxRetry(2),
+	}
+	_, err = c.client.Enqueue(task, options...)
+	return err
+}
+
 // BuildServerConfig 生成队列服务配置
 func BuildServerConfig(cfg *config.QueueConfig) (asynq.RedisClientOpt, asynq.Config) {
 	opt := buildRedisOpt(cfg)

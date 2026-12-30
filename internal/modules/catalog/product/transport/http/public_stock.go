@@ -38,7 +38,7 @@ func (h *PublicHandler) decorateProductStock(product *productdomain.Product, ite
 		return
 	}
 
-	if fulfillmentType == constants.FulfillmentTypeManual || fulfillmentType == constants.FulfillmentTypeSMS {
+	if constants.UsesManualStockFulfillmentType(fulfillmentType) {
 		hasActiveSKU := false
 		hasUnlimitedSKU := false
 		skuRemaining := 0
@@ -58,6 +58,9 @@ func (h *PublicHandler) decorateProductStock(product *productdomain.Product, ite
 		if hasActiveSKU {
 			if hasUnlimitedSKU {
 				item.ManualStockAvailable = constants.ManualStockUnlimited
+				if constants.IsSemiAutoManualFulfillmentType(fulfillmentType) {
+					item.AutoStockAvailable = int64(constants.ManualStockUnlimited)
+				}
 				item.StockStatus = constants.ProductStockStatusUnlimited
 				item.IsSoldOut = false
 				return
@@ -65,6 +68,9 @@ func (h *PublicHandler) decorateProductStock(product *productdomain.Product, ite
 			manualAvailable = skuRemaining
 		} else if product.ManualStockTotal == constants.ManualStockUnlimited {
 			item.ManualStockAvailable = constants.ManualStockUnlimited
+			if constants.IsSemiAutoManualFulfillmentType(fulfillmentType) {
+				item.AutoStockAvailable = int64(constants.ManualStockUnlimited)
+			}
 			item.StockStatus = constants.ProductStockStatusUnlimited
 			item.IsSoldOut = false
 			return
@@ -75,6 +81,9 @@ func (h *PublicHandler) decorateProductStock(product *productdomain.Product, ite
 			}
 		}
 		item.ManualStockAvailable = manualAvailable
+		if constants.IsSemiAutoManualFulfillmentType(fulfillmentType) {
+			item.AutoStockAvailable = int64(manualAvailable)
+		}
 		item.StockStatus = domaincatalog.StorefrontStockPolicy().Status(int64(manualAvailable))
 		item.IsSoldOut = item.StockStatus == constants.ProductStockStatusOutOfStock
 		return

@@ -70,6 +70,29 @@ func (a orderAdminQueryAdapter) UpdateOrderStatus(orderID uint, status string) (
 	return order, mapOrderTransportError(err)
 }
 
+func (a orderAdminQueryAdapter) ResolveInvoiceEligibility(order *orderdomain.Order) (bool, money.Amount) {
+	return a.orders.ResolveInvoiceEligibility(order)
+}
+
+func (a orderAdminQueryAdapter) GetOrderInvoiceRequest(orderID uint) (*orderdomain.OrderInvoiceRequest, error) {
+	req, err := a.orders.GetOrderInvoiceRequest(orderID)
+	return req, mapOrderTransportError(err)
+}
+
+func (a orderAdminQueryAdapter) ListOrderInvoiceRequestsByOrderIDs(orderIDs []uint) ([]orderdomain.OrderInvoiceRequest, error) {
+	return a.orders.ListOrderInvoiceRequestsByOrderIDs(orderIDs)
+}
+
+func (a orderAdminQueryAdapter) UpdateInvoiceRequestForAdmin(orderID uint, adminID uint, input ordertransport.AdminUpdateOrderInvoiceRequest) (*orderdomain.OrderInvoiceRequest, error) {
+	req, err := a.orders.UpdateInvoiceRequestForAdmin(orderID, adminID, orderapp.AdminUpdateOrderInvoiceInput{
+		Status:     input.Status,
+		InvoiceNo:  input.InvoiceNo,
+		InvoiceURL: input.InvoiceURL,
+		AdminNote:  input.AdminNote,
+	})
+	return req, mapOrderTransportError(err)
+}
+
 type orderAdminUserAdapter struct {
 	users usercontract.Store
 }
@@ -178,6 +201,26 @@ func (a orderUserQueryAdapter) SubmitChatGPTSessionForUser(tenant reseller.Tenan
 	return order, mapOrderTransportError(err)
 }
 
+func (a orderUserQueryAdapter) ResolveInvoiceEligibility(order *orderdomain.Order) (bool, money.Amount) {
+	return a.orders.ResolveInvoiceEligibility(order)
+}
+
+func (a orderUserQueryAdapter) GetOrderInvoiceRequest(orderID uint) (*orderdomain.OrderInvoiceRequest, error) {
+	req, err := a.orders.GetOrderInvoiceRequest(orderID)
+	return req, mapOrderTransportError(err)
+}
+
+func (a orderUserQueryAdapter) SubmitInvoiceRequestForUser(tenant reseller.TenantContext, orderNo string, userID uint, input ordertransport.SubmitOrderInvoiceRequest) (*orderdomain.Order, *orderdomain.OrderInvoiceRequest, error) {
+	order, req, err := a.orders.SubmitInvoiceRequestForUser(tenant, orderNo, userID, orderapp.SubmitOrderInvoiceInput{
+		InvoiceType: input.InvoiceType,
+		Title:       input.Title,
+		TaxNo:       input.TaxNo,
+		Email:       input.Email,
+		Remark:      input.Remark,
+	})
+	return order, req, mapOrderTransportError(err)
+}
+
 type orderUserPaymentChannelAdapter struct {
 	payments *paymentapp.PaymentService
 }
@@ -241,6 +284,26 @@ func (a orderGuestQueryAdapter) ResolveChatGPTSessionEligibleProductIDs(order *o
 func (a orderGuestQueryAdapter) SubmitChatGPTSessionForGuest(tenant reseller.TenantContext, orderNo, email, password, childOrderNo string, itemIndex int, rawSession string) (*orderdomain.Order, error) {
 	order, err := a.orders.SubmitChatGPTSessionForGuest(tenant, orderNo, email, password, childOrderNo, itemIndex, rawSession)
 	return order, mapOrderTransportError(err)
+}
+
+func (a orderGuestQueryAdapter) ResolveInvoiceEligibility(order *orderdomain.Order) (bool, money.Amount) {
+	return a.orders.ResolveInvoiceEligibility(order)
+}
+
+func (a orderGuestQueryAdapter) GetOrderInvoiceRequest(orderID uint) (*orderdomain.OrderInvoiceRequest, error) {
+	req, err := a.orders.GetOrderInvoiceRequest(orderID)
+	return req, mapOrderTransportError(err)
+}
+
+func (a orderGuestQueryAdapter) SubmitInvoiceRequestForGuest(tenant reseller.TenantContext, orderNo, email, password string, input ordertransport.SubmitOrderInvoiceRequest) (*orderdomain.Order, *orderdomain.OrderInvoiceRequest, error) {
+	order, req, err := a.orders.SubmitInvoiceRequestForGuest(tenant, orderNo, email, password, orderapp.SubmitOrderInvoiceInput{
+		InvoiceType: input.InvoiceType,
+		Title:       input.Title,
+		TaxNo:       input.TaxNo,
+		Email:       input.Email,
+		Remark:      input.Remark,
+	})
+	return order, req, mapOrderTransportError(err)
 }
 
 type orderAdminRefundAdapter struct {
@@ -539,6 +602,14 @@ func mapOrderTransportError(err error) error {
 		{orderapp.ErrChatGPTSessionExpired, ordertransport.ErrChatGPTSessionExpired},
 		{orderapp.ErrChatGPTSessionNotEligible, ordertransport.ErrChatGPTSessionNotEligible},
 		{orderapp.ErrChatGPTSessionOrderLocked, ordertransport.ErrChatGPTSessionOrderLocked},
+		{orderapp.ErrOrderInvoiceNotEligible, ordertransport.ErrOrderInvoiceNotEligible},
+		{orderapp.ErrOrderInvoiceOrderUnpaid, ordertransport.ErrOrderInvoiceOrderUnpaid},
+		{orderapp.ErrOrderInvoiceTypeInvalid, ordertransport.ErrOrderInvoiceTypeInvalid},
+		{orderapp.ErrOrderInvoiceTitleRequired, ordertransport.ErrOrderInvoiceTitleRequired},
+		{orderapp.ErrOrderInvoiceTaxNoRequired, ordertransport.ErrOrderInvoiceTaxNoRequired},
+		{orderapp.ErrOrderInvoiceLocked, ordertransport.ErrOrderInvoiceLocked},
+		{orderapp.ErrOrderInvoiceNotFound, ordertransport.ErrOrderInvoiceNotFound},
+		{orderapp.ErrOrderInvoiceStatusInvalid, ordertransport.ErrOrderInvoiceStatusInvalid},
 		{orderapp.ErrOrderRefundExpired, ordertransport.ErrOrderRefundExpired},
 		{walletcontract.ErrInvalidAmount, ordertransport.ErrWalletInvalidAmount},
 		{walletcontract.ErrRefundExceeded, ordertransport.ErrWalletRefundExceeded},

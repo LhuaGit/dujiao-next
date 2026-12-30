@@ -110,6 +110,9 @@ func (s *Service) CreateManual(input CreateManualInput) (*fulfillmentdomain.Fulf
 	if order.Status != constants.OrderStatusPaid && order.Status != constants.OrderStatusFulfilling {
 		return nil, ErrOrderStatusInvalid
 	}
+	if len(order.Items) > 0 && constants.IsSemiAutoManualFulfillmentType(order.Items[0].FulfillmentType) {
+		ftype = strings.TrimSpace(order.Items[0].FulfillmentType)
+	}
 
 	now := time.Now()
 	deliveredAt := input.DeliveredAt

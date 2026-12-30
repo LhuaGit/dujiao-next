@@ -152,9 +152,9 @@ func applyStockStatusFilter(query *gorm.DB, status string, lowStockThreshold int
 
 	switch status {
 	case "low":
-		// manual: 非无限且剩余 <= 0 | auto: 可用卡密位于 [0, 低库存阈值] | upstream: 非无限且库存和 = 0
+		// manual/xxchun-manual/sms: 非无限且剩余 <= 0 | auto: 可用卡密位于 [0, 低库存阈值] | upstream: 非无限且库存和 = 0
 		condition := fmt.Sprintf("("+
-			"(fulfillment_type = 'manual' AND (((%s) AND NOT (%s) AND (%s) <= 0) OR (NOT (%s) AND manual_stock_total = 0)))"+
+			"(fulfillment_type IN ('manual', 'xxchun-manual', 'sms') AND (((%s) AND NOT (%s) AND (%s) <= 0) OR (NOT (%s) AND manual_stock_total = 0)))"+
 			" OR (fulfillment_type = 'auto' AND (%s) >= 0 AND (%s) <= ?)"+
 			" OR (fulfillment_type = 'upstream' AND NOT (%s) AND (%s) = 0)"+
 			")",
@@ -164,9 +164,9 @@ func applyStockStatusFilter(query *gorm.DB, status string, lowStockThreshold int
 		)
 		return query.Where(condition, lowStockThreshold)
 	case "normal":
-		// manual: 非无限且剩余 > 0 | auto: 可用卡密 > 低库存阈值 | upstream: 非无限且库存和 > 0
+		// manual/xxchun-manual/sms: 非无限且剩余 > 0 | auto: 可用卡密 > 低库存阈值 | upstream: 非无限且库存和 > 0
 		condition := fmt.Sprintf("("+
-			"(fulfillment_type = 'manual' AND (((%s) AND NOT (%s) AND (%s) > 0) OR (NOT (%s) AND manual_stock_total > 0)))"+
+			"(fulfillment_type IN ('manual', 'xxchun-manual', 'sms') AND (((%s) AND NOT (%s) AND (%s) > 0) OR (NOT (%s) AND manual_stock_total > 0)))"+
 			" OR (fulfillment_type = 'auto' AND (%s) > ?)"+
 			" OR (fulfillment_type = 'upstream' AND NOT (%s) AND (%s) > 0)"+
 			")",
@@ -176,9 +176,9 @@ func applyStockStatusFilter(query *gorm.DB, status string, lowStockThreshold int
 		)
 		return query.Where(condition, lowStockThreshold)
 	case "unlimited":
-		// manual: 有无限 SKU | upstream: 有无限库存的映射
+		// manual/xxchun-manual/sms: 有无限 SKU | upstream: 有无限库存的映射
 		condition := fmt.Sprintf("("+
-			"(fulfillment_type = 'manual' AND ((%s) OR (NOT (%s) AND manual_stock_total = -1)))"+
+			"(fulfillment_type IN ('manual', 'xxchun-manual', 'sms') AND ((%s) OR (NOT (%s) AND manual_stock_total = -1)))"+
 			" OR (fulfillment_type = 'upstream' AND (%s))"+
 			")",
 			manualUnlimitedSKUExists, manualActiveSKUExists,

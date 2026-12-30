@@ -156,3 +156,58 @@ func TestPublicProductResponseRangeModeReturnsBucketOnly(t *testing.T) {
 		t.Fatalf("expected sku manual stock to be masked, got exact value %d", sku.ManualStockTotal)
 	}
 }
+
+func TestPublicProductResponse_XXChunManualMasksAsAutoAndMirrorsStock(t *testing.T) {
+	h := &PublicHandler{}
+
+	unlimitedProduct := &productdomain.Product{
+		ID:               10,
+		FulfillmentType:  constants.FulfillmentTypeXXChunManual,
+		StockDisplayMode: constants.ProductStockDisplayExact,
+		SKUs: []productdomain.ProductSKU{
+			{
+				ID:               101,
+				SKUCode:          productdomain.DefaultSKUCode,
+				IsActive:         true,
+				ManualStockTotal: constants.ManualStockUnlimited,
+			},
+		},
+	}
+	unlimitedResp, err := h.decoratePublicProduct(unlimitedProduct, nil)
+	if err != nil {
+		t.Fatalf("decoratePublicProduct unlimited failed: %v", err)
+	}
+	if unlimitedResp.FulfillmentType != constants.FulfillmentTypeAuto {
+		t.Fatalf("expected fulfillment_type=auto, got %q", unlimitedResp.FulfillmentType)
+	}
+	if unlimitedResp.AutoStockAvailable != -1 || unlimitedResp.StockStatus != constants.ProductStockStatusUnlimited || unlimitedResp.IsSoldOut {
+		t.Fatalf("unexpected unlimited product stock: auto=%d status=%q soldOut=%v", unlimitedResp.AutoStockAvailable, unlimitedResp.StockStatus, unlimitedResp.IsSoldOut)
+	}
+	if len(unlimitedResp.SKUs) != 1 || unlimitedResp.SKUs[0].AutoStockAvailable != -1 || unlimitedResp.SKUs[0].IsSoldOut {
+		t.Fatalf("unexpected unlimited sku stock: %+v", unlimitedResp.SKUs)
+	}
+
+	finiteProduct := &productdomain.Product{
+		ID:               11,
+		FulfillmentType:  constants.FulfillmentTypeXXChunManual,
+		StockDisplayMode: constants.ProductStockDisplayExact,
+		SKUs: []productdomain.ProductSKU{
+			{
+				ID:               102,
+				SKUCode:          productdomain.DefaultSKUCode,
+				IsActive:         true,
+				ManualStockTotal: 15,
+			},
+		},
+	}
+	finiteResp, err := h.decoratePublicProduct(finiteProduct, nil)
+	if err != nil {
+		t.Fatalf("decoratePublicProduct finite failed: %v", err)
+	}
+	if finiteResp.FulfillmentType != constants.FulfillmentTypeAuto || finiteResp.AutoStockAvailable != 15 || finiteResp.IsSoldOut {
+		t.Fatalf("unexpected finite product stock: ft=%q auto=%d soldOut=%v", finiteResp.FulfillmentType, finiteResp.AutoStockAvailable, finiteResp.IsSoldOut)
+	}
+	if len(finiteResp.SKUs) != 1 || finiteResp.SKUs[0].AutoStockAvailable != 15 || finiteResp.SKUs[0].IsSoldOut {
+		t.Fatalf("unexpected finite sku stock: %+v", finiteResp.SKUs)
+	}
+}

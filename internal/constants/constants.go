@@ -1,5 +1,7 @@
 package constants
 
+import "strings"
+
 // 订单状态常量
 const (
 	OrderStatusPendingPayment     = "pending_payment"
@@ -22,12 +24,63 @@ const (
 
 // 交付类型与状态常量
 const (
-	FulfillmentTypeAuto        = "auto"
-	FulfillmentTypeManual      = "manual"
-	FulfillmentTypeUpstream    = "upstream"
-	FulfillmentTypeSMS         = "sms"
-	FulfillmentStatusPending   = "pending"
-	FulfillmentStatusDelivered = "delivered"
+	FulfillmentTypeAuto         = "auto"
+	FulfillmentTypeManual       = "manual"
+	FulfillmentTypeXXChunManual = "xxchun-manual"
+	FulfillmentTypeUpstream     = "upstream"
+	FulfillmentTypeSMS          = "sms"
+	FulfillmentStatusPending    = "pending"
+	FulfillmentStatusDelivered  = "delivered"
+)
+
+// IsSemiAutoManualFulfillmentType 判断是否为半自动直充渠道交付类型（如 xxchun-manual，未来可扩展其他 *-manual 渠道）。
+func IsSemiAutoManualFulfillmentType(ft string) bool {
+	switch strings.ToLower(strings.TrimSpace(ft)) {
+	case FulfillmentTypeXXChunManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// IsManualLikeFulfillmentType 判断是否走人工/半自动交付库存与表单口径（含 manual 及各 *-manual 半自动渠道）。
+func IsManualLikeFulfillmentType(ft string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(ft))
+	return normalized == FulfillmentTypeManual || IsSemiAutoManualFulfillmentType(normalized)
+}
+
+// UsesManualStockFulfillmentType 判断是否使用手动库存（manual、*-manual 半自动渠道、sms 自动接码）。
+func UsesManualStockFulfillmentType(ft string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(ft))
+	return IsManualLikeFulfillmentType(normalized) || normalized == FulfillmentTypeSMS
+}
+
+// MaskPublicFulfillmentType 将对买家不透明的内部上游交付类型伪装为前台公开展示类型：
+// - 半自动直充渠道（如 xxchun-manual）对买家展示为 auto（自动交付）；
+// - upstream 默认回退为 manual（具体映射商品展示类型由 public_stock 按上游类型覆盖）。
+func MaskPublicFulfillmentType(ft string) string {
+	trimmed := strings.TrimSpace(ft)
+	if IsSemiAutoManualFulfillmentType(trimmed) {
+		return FulfillmentTypeAuto
+	}
+	if strings.EqualFold(trimmed, FulfillmentTypeUpstream) {
+		return FulfillmentTypeManual
+	}
+	return trimmed
+}
+
+// 半自动直充渠道状态与关联任务状态常量
+const (
+	SemiAutoChannelStatusActive   = "active"
+	SemiAutoChannelStatusDisabled = "disabled"
+
+	SemiAutoTaskStatusWaitingCredential       = "waiting_credential"
+	SemiAutoTaskStatusAwaitingUpstreamPayment = "awaiting_upstream_payment"
+	SemiAutoTaskStatusProcessing              = "processing"
+	SemiAutoTaskStatusPausedAuth              = "paused_auth"
+	SemiAutoTaskStatusCompleted               = "completed"
+	SemiAutoTaskStatusFailed                  = "failed"
+	SemiAutoTaskStatusCanceled                = "canceled"
 )
 
 // 自动接码渠道状态与会话状态常量
@@ -386,10 +439,21 @@ const (
 // 通知中心事件常量
 const (
 	NotificationEventWalletRechargeSuccess    = "wallet_recharge_success"
+	NotificationEventOrderCreated             = "order_created"
 	NotificationEventOrderPaidSuccess         = "order_paid_success"
 	NotificationEventManualFulfillmentPending = "manual_fulfillment_pending"
 	NotificationEventExceptionAlert           = "exception_alert"
 	NotificationEventExceptionAlertCheck      = "exception_alert_check"
+)
+
+// 订单发票类型与状态常量
+const (
+	InvoiceTypeEnterprise = "enterprise"
+	InvoiceTypePersonal   = "personal"
+
+	InvoiceStatusPending  = "pending"
+	InvoiceStatusIssued   = "issued"
+	InvoiceStatusRejected = "rejected"
 )
 
 // 通知中心渠道常量
@@ -429,6 +493,8 @@ const (
 	TaskBotNotify                   = "bot:notify"
 	TaskTelegramBroadcast           = "telegram:broadcast"
 	TaskSMSCatalogSync              = "sms:sync_catalog"
+	TaskSemiAutoPoll                = "semiauto:poll"
+	TaskSemiAutoSweep               = "semiauto:sweep"
 )
 
 // Telegram Bot 群发常量

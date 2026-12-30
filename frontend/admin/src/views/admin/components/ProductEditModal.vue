@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, reactive, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { AdminProduct, AdminCategory, AdminProductSKU, AdminPaymentChannel, LocalizedText } from '@/api/types'
@@ -200,6 +201,8 @@ const form = reactive({
   payment_channel_ids: [] as number[],
   affiliate_mode: 'disabled' as AffiliateMode,
   affiliate_rate_percent: '' as number | '',
+  invoice_supported: false,
+  invoice_fee_rate: 0 as number | '',
   is_active: true,
   sort_order: 0,
   manual_form_schema: { fields: [] as ManualFormField[] },
@@ -533,7 +536,10 @@ const normalizeSKUsForSubmit = () => {
     }
 
     const isActive = Boolean(item.is_active)
-    const usesManualStock = form.fulfillment_type === 'manual' || form.fulfillment_type === 'sms'
+    const usesManualStock =
+      form.fulfillment_type === 'manual' ||
+      form.fulfillment_type === 'sms' ||
+      form.fulfillment_type === 'xxchun-manual'
     const manualStockTotal = usesManualStock ? toSafeStockTotal(item.manual_stock_total) : 0
     const stockUnchanged = item.id > 0 && usesManualStock && manualStockTotal === item.original_manual_stock_total
     const specValues = normalizeSpecValues(item.spec_values)
@@ -591,6 +597,8 @@ const resetForm = () => {
     payment_channel_ids: [],
     affiliate_mode: 'disabled',
     affiliate_rate_percent: '',
+    invoice_supported: false,
+    invoice_fee_rate: 0,
     is_active: true,
     sort_order: 0,
     manual_form_schema: { fields: [] },
@@ -641,6 +649,8 @@ const populateForm = (product: AdminProduct) => {
     payment_channel_ids: parsePaymentChannelIDs(product.payment_channel_ids),
     affiliate_mode: resolveAffiliateMode(product.affiliate_rate_percent),
     affiliate_rate_percent: resolveAffiliateMode(product.affiliate_rate_percent) === 'custom' ? parseOptionalRate(product.affiliate_rate_percent) : '',
+    invoice_supported: Boolean(product.invoice_supported),
+    invoice_fee_rate: Number(product.invoice_fee_rate || 0),
     is_active: product.is_active ?? true,
     sort_order: Number(product.sort_order || 0),
     manual_form_schema: parseManualFormSchemaForEdit(product.manual_form_schema),
@@ -682,6 +692,14 @@ const handleSubmit = async () => {
     if (minPurchaseQuantityValue > 0 && maxPurchaseQuantityValue > 0 && minPurchaseQuantityValue > maxPurchaseQuantityValue) {
       throw new Error(t('admin.products.form.purchaseLimitInvalid'))
     }
+    const invoiceFeeRateValue = form.invoice_supported
+      ? (form.invoice_fee_rate === '' || form.invoice_fee_rate === null || form.invoice_fee_rate === undefined
+          ? 0
+          : Number(form.invoice_fee_rate))
+      : 0
+    if (form.invoice_supported && (!Number.isFinite(invoiceFeeRateValue) || invoiceFeeRateValue < 0 || invoiceFeeRateValue > 100)) {
+      throw new Error(t('admin.products.errors.invoiceFeeRateInvalid'))
+    }
     const effectiveManualStockTotal = normalizedSKUs.length
       ? (() => {
           const activeRows = normalizedSKUs.filter((item) => item.is_active)
@@ -716,6 +734,8 @@ const handleSubmit = async () => {
       skus: normalizedSKUs,
       payment_channel_ids: form.payment_channel_ids.length > 0 ? form.payment_channel_ids : [],
       affiliate_rate_percent: resolveAffiliateRateForSubmit(),
+      invoice_supported: Boolean(form.invoice_supported),
+      invoice_fee_rate: form.invoice_supported ? Number(invoiceFeeRateValue.toFixed(2)) : 0,
       is_active: form.is_active,
       sort_order: Number(form.sort_order) || 0,
       manual_form_schema: normalizeManualFormSchemaForSubmit(),
@@ -929,12 +949,19 @@ watch(
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="manual">{{ t('admin.products.fulfillmentType.manual') }}</SelectItem>
+                <SelectItem value="xxchun-manual">{{ t('admin.products.fulfillmentType.xxchunManual') }}</SelectItem>
                 <SelectItem value="auto">{{ t('admin.products.fulfillmentType.auto') }}</SelectItem>
                 <SelectItem value="sms">{{ t('admin.products.fulfillmentType.sms') }}</SelectItem>
               </SelectContent>
             </Select>
             <p v-if="editingIsMapped" class="mt-1 text-xs text-indigo-600">{{ t('admin.products.mappedFulfillmentLocked') }}</p>
             <p v-else-if="form.fulfillment_type === 'sms'" class="mt-1 text-xs text-cyan-700">{{ t('admin.products.form.smsFulfillmentTip') }}</p>
+            <p v-else-if="form.fulfillment_type === 'xxchun-manual'" class="mt-1 text-xs text-teal-700 dark:text-teal-400">
+              {{ t('admin.products.form.xxchunManualFulfillmentTip') }}
+              <RouterLink to="/semiauto-channels" class="ml-1 font-medium underline underline-offset-2" @click="closeModal">
+                {{ t('admin.products.form.xxchunManualChannelLink') }}
+              </RouterLink>
+            </p>
           </div>
 
           <div class="col-span-1">
@@ -1070,7 +1097,7 @@ watch(
                   <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.products.form.skuCode') }}</label>
                   <Input v-model="sku.sku_code" :placeholder="t('admin.products.form.skuCodePlaceholder')" :disabled="editingIsMapped" />
                 </div>
-                <div :class="(form.fulfillment_type === 'manual' || form.fulfillment_type === 'sms') ? 'md:col-span-1' : 'md:col-span-2'">
+                <div :class="(form.fulfillment_type === 'manual' || form.fulfillment_type === 'sms' || form.fulfillment_type === 'xxchun-manual') ? 'md:col-span-1' : 'md:col-span-2'">
                   <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.products.form.skuSpec', { lang: getCurrentLangName() }) }}</label>
                   <Input v-model="sku.spec_values[currentLang]" :placeholder="t('admin.products.form.skuSpecPlaceholder')" :disabled="editingIsMapped" />
                 </div>
@@ -1083,7 +1110,7 @@ watch(
                   <Input v-model.number="sku.cost_price_amount" type="number" step="0.01" min="0" :placeholder="t('admin.products.form.skuCostPricePlaceholder')" :disabled="editingIsMapped" />
                   <p v-if="editingIsMapped" class="mt-1 text-xs text-muted-foreground">{{ t('admin.products.form.costPriceAutoFromUpstream') }}</p>
                 </div>
-                <div v-if="form.fulfillment_type === 'manual' || form.fulfillment_type === 'sms'" class="md:col-span-1">
+                <div v-if="form.fulfillment_type === 'manual' || form.fulfillment_type === 'sms' || form.fulfillment_type === 'xxchun-manual'" class="md:col-span-1">
                   <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.products.form.skuManualStock') }}</label>
                   <Input v-model.number="sku.manual_stock_total" type="number" min="-1" :placeholder="t('admin.products.form.skuManualStockPlaceholder')" />
                 </div>
@@ -1216,6 +1243,30 @@ watch(
             <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.products.form.affiliateRate') }}</label>
             <Input v-model.number="form.affiliate_rate_percent" type="number" min="0.01" max="100" step="0.01" />
             <p class="mt-1 text-xs text-muted-foreground">{{ t('admin.products.form.affiliateRateHint') }}</p>
+          </div>
+
+          <div class="col-span-1 md:col-span-2 rounded-lg border border-border bg-muted/20 p-3.5 space-y-3">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div class="space-y-0.5">
+                <Label for="invoice_supported" class="text-sm font-medium text-foreground select-none">{{ t('admin.products.form.invoiceSupported') }}</Label>
+                <p class="text-xs text-muted-foreground">{{ t('admin.products.form.invoiceSupportedTip') }}</p>
+              </div>
+              <Switch id="invoice_supported" v-model="form.invoice_supported" />
+            </div>
+            <div v-if="form.invoice_supported" class="grid grid-cols-1 gap-3 border-t border-border/70 pt-3 sm:grid-cols-2">
+              <div>
+                <label class="block text-xs font-medium text-muted-foreground mb-1.5">{{ t('admin.products.form.invoiceFeeRate') }}</label>
+                <Input
+                  v-model.number="form.invoice_fee_rate"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  :placeholder="t('admin.products.form.invoiceFeeRatePlaceholder')"
+                />
+                <p class="mt-1 text-xs text-muted-foreground">{{ t('admin.products.form.invoiceFeeRateTip') }}</p>
+              </div>
+            </div>
           </div>
 
           <div class="col-span-1 md:col-span-2 flex flex-col items-start gap-4 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-6">

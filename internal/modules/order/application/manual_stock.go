@@ -2,7 +2,6 @@ package application
 
 import (
 	"strconv"
-	"strings"
 
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 
@@ -24,7 +23,7 @@ func summarizeManualStockItems(items []orderdomain.OrderItem) manualStockSummary
 		ByLegacyProduct: make(map[uint]int),
 	}
 	for _, item := range items {
-		if strings.TrimSpace(item.FulfillmentType) != constants.FulfillmentTypeManual {
+		if !constants.IsManualLikeFulfillmentType(item.FulfillmentType) {
 			continue
 		}
 		if item.ProductID == 0 || item.Quantity <= 0 {

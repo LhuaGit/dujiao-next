@@ -241,9 +241,27 @@
     "smsSkuTitle": "Choose SMS Tier",
     "smsGuide": {
       "title": "How Auto SMS Works",
+      "openGuide": "SMS Guide",
       "step1": "Choose your SMS tier above and complete checkout (1 dedicated phone number per order).",
       "step2": "Use it directly on the Order Detail page after payment—no separate redemption key or external site needed.",
       "step3": "Incoming codes refresh every 4s or on demand via \"Get SMS Code\"; if no SMS arrives, switch numbers after cooldown."
+    },
+    "chatgptGuide": {
+      "title": "How ChatGPT Direct Top-Up Works",
+      "openGuide": "Usage Guide",
+      "step1": "Place your order—no ChatGPT password needed. Activated directly on your own account with zero sharing.",
+      "step2": "Sign in to ChatGPT in your browser and follow the 2-step guide to copy your session (you can also check your current plan on the guide page first).",
+      "step3Manual": "After paying, submit your session on the Order Detail page to enter the automatic top-up queue—refresh or sign back in to ChatGPT once delivered.",
+      "step3Auto": "After paying, follow the instructions on your Order Detail page to paste your session and activate—then refresh or sign back in to ChatGPT.",
+      "warrantyBrief": "Official channel · 30-day warranty · Full refund for non-violation bans",
+      "viewWarranty": "Warranty"
+    },
+    "invoice": {
+      "supportedTitle": "Invoice Available",
+      "feeRateTag": "Fee {rate}%",
+      "freeTag": "Free Invoice",
+      "supportedWithRateDesc": "Invoices are supported for this product ({rate}% fee rate). After payment, submit your billing title and tax ID on the Order Detail page.",
+      "supportedFreeDesc": "Free invoices are supported for this product. After payment, submit your billing title and tax ID on the Order Detail page."
     },
     "skuRequired": "Please select a SKU before purchase",
     "skuFallback": "Default SKU",
@@ -2075,5 +2093,55 @@
     "completedTitle": "Top-Up Delivered",
     "completedDesc": "Refresh or sign back into ChatGPT (Settings → Subscription) to verify your active plan.",
     "completedDescWithEmail": "Activation completed for {email}. Refresh or sign back into ChatGPT (Settings → Subscription) to verify your active plan."
+  },
+  "orderInvoice": {
+    "title": "Invoice Request",
+    "subtitleWithRate": "This order is eligible for invoicing at a {rate}% fee rate (est. fee {fee})",
+    "subtitleFree": "This order is eligible for a free invoice—enter your billing title and tax ID below",
+    "status": {
+      "notRequested": "Not Requested",
+      "pending": "Pending",
+      "issued": "Issued",
+      "rejected": "Rejected"
+    },
+    "editAction": "Edit Invoice Info",
+    "resubmitAction": "Edit & Resubmit",
+    "issuedBanner": "Your invoice has been issued. Check your email or use the details below.",
+    "downloadInvoice": "Download E-Invoice",
+    "rejectedBanner": "Your invoice request was rejected. Please review the details and resubmit.",
+    "pendingBanner": "Your invoice request has been submitted and is awaiting processing. You may still edit your details until it is issued.",
+    "typeEnterprise": "Enterprise",
+    "typePersonal": "Personal",
+    "optional": "optional",
+    "formHint": "Once submitted, we will issue your e-invoice based on these details and send it to your email.",
+    "cancelAction": "Cancel",
+    "submitAction": "Submit Invoice Request",
+    "submitting": "Submitting...",
+    "submitSuccess": "Invoice request submitted successfully",
+    "submitFailed": "Failed to submit invoice request. Please check your details and try again.",
+    "fields": {
+      "type": "Invoice Type",
+      "amount": "Invoice Amount",
+      "feeAmount": "Est. invoice fee",
+      "title": "Invoice Title",
+      "taxNo": "Tax ID / TIN",
+      "email": "Delivery Email",
+      "requestedAt": "Requested At",
+      "remark": "Note",
+      "invoiceNo": "Invoice Number",
+      "adminNote": "Admin Note",
+      "rejectReason": "Rejection Reason"
+    },
+    "placeholders": {
+      "titleEnterprise": "Enter full company or organization name",
+      "titlePersonal": "Enter personal name",
+      "taxNo": "Enter company Tax ID / TIN",
+      "email": "Email to receive the e-invoice (defaults to order email)",
+      "remark": "Additional billing instructions (optional)"
+    },
+    "errors": {
+      "titleRequired": "Please enter an invoice title",
+      "taxNoRequired": "Tax ID / TIN is required for enterprise invoices"
+    }
   }
 }

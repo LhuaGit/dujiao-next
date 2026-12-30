@@ -35,6 +35,7 @@ import (
 	promotiondomain "github.com/dujiao-next/internal/modules/promotion/domain"
 	reconciliationdomain "github.com/dujiao-next/internal/modules/reconciliation/domain"
 	resellerstore "github.com/dujiao-next/internal/modules/reseller/infrastructure/gormstore"
+	semiautodomain "github.com/dujiao-next/internal/modules/semiauto/domain"
 	settingsstore "github.com/dujiao-next/internal/modules/settings/infrastructure/gormstore"
 	siteconnectiondomain "github.com/dujiao-next/internal/modules/siteconnection/domain"
 	smsreceivedomain "github.com/dujiao-next/internal/modules/smsreceive/domain"
@@ -66,6 +67,7 @@ func AutoMigrate() error {
 		&orderdomain.Order{},
 		&orderdomain.OrderItem{},
 		&orderdomain.OrderRefundRecord{},
+		&orderdomain.OrderInvoiceRequest{},
 		&orderriskdomain.LockKey{},
 		&cartdomain.Item{},
 		&paymentdomain.PaymentChannel{},
@@ -105,6 +107,8 @@ func AutoMigrate() error {
 		&smsreceivedomain.SKUBinding{},
 		&smsreceivedomain.Session{},
 		&smsreceivedomain.Attempt{},
+		&semiautodomain.Channel{},
+		&semiautodomain.Task{},
 	); err != nil {
 		return err
 	}

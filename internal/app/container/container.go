@@ -71,6 +71,8 @@ import (
 	reconciliationcontract "github.com/dujiao-next/internal/modules/reconciliation/contract"
 	reseller "github.com/dujiao-next/internal/modules/reseller/application"
 	resellergormstore "github.com/dujiao-next/internal/modules/reseller/infrastructure/gormstore"
+	semiautoapp "github.com/dujiao-next/internal/modules/semiauto/application"
+	semiautocontract "github.com/dujiao-next/internal/modules/semiauto/contract"
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 	settingscontract "github.com/dujiao-next/internal/modules/settings/contract"
 	siteconnectionapp "github.com/dujiao-next/internal/modules/siteconnection/application"
@@ -139,6 +141,8 @@ type Container struct {
 	SMSProviderRepo        smsreceivecontract.ProviderStore
 	SMSBindingRepo         smsreceivecontract.BindingStore
 	SMSSessionRepo         smsreceivecontract.SessionStore
+	SemiAutoChannelRepo    semiautocontract.ChannelStore
+	SemiAutoTaskRepo       semiautocontract.TaskStore
 
 	// Services
 	AuthzService                  *authz.Service
@@ -205,6 +209,7 @@ type Container struct {
 	SMSProviderService            *smsreceiveapp.ProviderService
 	SMSBindingService             *smsreceiveapp.BindingService
 	SMSSessionService             *smsreceiveapp.SessionService
+	SemiAutoService               *semiautoapp.Service
 
 	PaymentProviderRegistry *paymentprovider.Registry
 }

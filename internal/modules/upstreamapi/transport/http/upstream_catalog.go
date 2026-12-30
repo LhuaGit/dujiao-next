@@ -316,10 +316,10 @@ func (h *Handler) toUpstreamProductWithMemberPrice(p productdomain.Product, pric
 		skus = append(skus, si)
 	}
 
-	// 映射商品返回原始交付类型，非映射商品返回自身交付类型
-	effectiveFulfillmentType := p.FulfillmentType
+	// 映射商品返回原始交付类型，非映射商品返回脱敏后的交付类型（不泄露半自动上游渠道名）
+	effectiveFulfillmentType := constants.MaskPublicFulfillmentType(p.FulfillmentType)
 	if ft, ok := fulfillmentTypeMap[p.ID]; ok {
-		effectiveFulfillmentType = ft
+		effectiveFulfillmentType = constants.MaskPublicFulfillmentType(ft)
 	}
 
 	result := upstreamProduct{
@@ -354,11 +354,11 @@ func (h *Handler) toUpstreamProductWithMemberPrice(p productdomain.Product, pric
 // computeSKUStock 计算 SKU 的库存状态和实际可用量
 func computeSKUStock(p productdomain.Product, s productdomain.ProductSKU) (status string, quantity int) {
 	var available int64
-	switch p.FulfillmentType {
-	case constants.FulfillmentTypeManual:
+	switch {
+	case constants.UsesManualStockFulfillmentType(p.FulfillmentType):
 		// ManualStockTotal 已是扣除预占后的剩余库存，不能再次减 ManualStockLocked。
 		available = int64(s.ManualStockTotal)
-	case constants.FulfillmentTypeUpstream:
+	case p.FulfillmentType == constants.FulfillmentTypeUpstream:
 		available = int64(s.UpstreamStock)
 	default:
 		available = s.AutoStockAvailable

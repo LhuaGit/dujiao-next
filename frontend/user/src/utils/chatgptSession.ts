@@ -278,3 +278,24 @@ export function collectChatGPTSessionItems(order: any): ChatGPTSessionOrderItemT
 export function orderHasChatGPTSessionPanel(order: any): boolean {
   return collectChatGPTSessionItems(order).length > 0
 }
+
+export function isChatGPTSeriesProduct(product: any): boolean {
+  if (!product || typeof product !== 'object') return false
+  const categorySlug = String(product.category?.slug || '').trim().toLowerCase()
+  if (categorySlug.includes('chatgpt')) return true
+  const categoryName = product.category?.name
+  if (typeof categoryName === 'string' && categoryName.toLowerCase().includes('chatgpt')) {
+    return true
+  }
+  if (categoryName && typeof categoryName === 'object') {
+    for (const value of Object.values(categoryName)) {
+      if (typeof value === 'string' && value.toLowerCase().includes('chatgpt')) {
+        return true
+      }
+    }
+  }
+  const productSlug = String(product.slug || '').trim().toLowerCase()
+  if (productSlug.includes('chatgpt')) return true
+  return false
+}
+

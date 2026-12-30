@@ -71,6 +71,19 @@ func (s *WriteService) Update(id string, input CreateProductInput) (*productdoma
 		}
 		product.AffiliateRatePercent = input.AffiliateRatePercent
 	}
+	if input.InvoiceSupported != nil {
+		product.InvoiceSupported = *input.InvoiceSupported
+	}
+	if input.InvoiceFeeRate != nil {
+		rateVal := input.InvoiceFeeRate.Decimal.Round(2)
+		if rateVal.LessThan(decimal.Zero) || rateVal.GreaterThan(decimal.NewFromInt(100)) {
+			return nil, productcontract.ErrProductInvoiceFeeRateInvalid
+		}
+		product.InvoiceFeeRate = money.FromDecimal(rateVal)
+	}
+	if !product.InvoiceSupported {
+		product.InvoiceFeeRate = money.FromDecimal(decimal.Zero)
+	}
 	rawPurchaseType := strings.TrimSpace(input.PurchaseType)
 	if rawPurchaseType == "" {
 		rawPurchaseType = product.PurchaseType
@@ -107,7 +120,7 @@ func (s *WriteService) Update(id string, input CreateProductInput) (*productdoma
 		fulfillmentType = constants.FulfillmentTypeUpstream
 	}
 	product.FulfillmentType = fulfillmentType
-	if fulfillmentType == constants.FulfillmentTypeManual {
+	if constants.IsManualLikeFulfillmentType(fulfillmentType) {
 		normalizedSchemaJSON, err := manualform.NormalizeSchema(jsonmap.JSON(input.ManualFormSchemaJSON))
 		if err != nil {
 			return nil, err
@@ -152,7 +165,7 @@ func (s *WriteService) Update(id string, input CreateProductInput) (*productdoma
 	product.ManualStockTotal = manualStockTotal
 	// 单规格且未提交库存时不改 SKU 库存，避免旧表单值覆盖下单预占后的实时库存
 	var singleSKUStock *int
-	if input.ManualStockTotal != nil || (fulfillmentType != constants.FulfillmentTypeManual && fulfillmentType != constants.FulfillmentTypeSMS) {
+	if input.ManualStockTotal != nil || !constants.UsesManualStockFulfillmentType(fulfillmentType) {
 		singleSKUStock = &manualStockTotal
 	}
 

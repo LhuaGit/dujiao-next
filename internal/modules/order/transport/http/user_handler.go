@@ -38,6 +38,9 @@ type UserOrderQuery interface {
 	CancelOrder(orderID uint, userID uint) (*orderdomain.Order, error)
 	ResolveChatGPTSessionEligibleProductIDs(order *orderdomain.Order) map[uint]bool
 	SubmitChatGPTSessionForUser(tenant reseller.TenantContext, orderNo string, userID uint, childOrderNo string, itemIndex int, rawSession string) (*orderdomain.Order, error)
+	ResolveInvoiceEligibility(order *orderdomain.Order) (bool, money.Amount)
+	GetOrderInvoiceRequest(orderID uint) (*orderdomain.OrderInvoiceRequest, error)
+	SubmitInvoiceRequestForUser(tenant reseller.TenantContext, orderNo string, userID uint, input SubmitOrderInvoiceRequest) (*orderdomain.Order, *orderdomain.OrderInvoiceRequest, error)
 }
 
 // SubmitChatGPTSessionRequest 买家在订单详情提交 ChatGPT Session 的请求体。
@@ -45,6 +48,32 @@ type SubmitChatGPTSessionRequest struct {
 	ChildOrderNo string `json:"child_order_no"`
 	ItemIndex    *int   `json:"item_index"`
 	SessionJSON  string `json:"session_json" binding:"required"`
+}
+
+// SubmitOrderInvoiceRequest 买家/游客在已支付订单提交开票申请的请求体。
+type SubmitOrderInvoiceRequest struct {
+	InvoiceType string `json:"invoice_type"`
+	Title       string `json:"title" binding:"required"`
+	TaxNo       string `json:"tax_no"`
+	Email       string `json:"email"`
+	Remark      string `json:"remark"`
+}
+
+type orderInvoiceQuery interface {
+	ResolveInvoiceEligibility(order *orderdomain.Order) (bool, money.Amount)
+	GetOrderInvoiceRequest(orderID uint) (*orderdomain.OrderInvoiceRequest, error)
+}
+
+func enrichOrderWithInvoice(q orderInvoiceQuery, order *orderdomain.Order, detail *orderpresenter.OrderDetail) {
+	if q == nil || order == nil || detail == nil {
+		return
+	}
+	eligible, feeRate := q.ResolveInvoiceEligibility(order)
+	req, err := q.GetOrderInvoiceRequest(order.ID)
+	if err != nil {
+		logger.Warnw("order_invoice_request_fetch_failed", "order_id", order.ID, "error", err)
+	}
+	orderpresenter.EnrichOrderDetailWithInvoice(detail, eligible, feeRate, req)
 }
 
 // AvailablePaymentChannelFilter 可用支付渠道过滤。
@@ -177,6 +206,7 @@ func (h *UserHandler) GetOrderByOrderNo(c *gin.Context) {
 	enrichOrderWithAllowedChannels(h.payments, order, &orderDetail)
 	enrichOrderWithRefundRecords(h.refunds, order, &orderDetail)
 	orderpresenter.EnrichOrderDetailWithChatGPTSession(order, &orderDetail, h.orders.ResolveChatGPTSessionEligibleProductIDs(order))
+	enrichOrderWithInvoice(h.orders, order, &orderDetail)
 	response.Success(c, orderDetail)
 }
 
@@ -217,7 +247,66 @@ func (h *UserHandler) SubmitChatGPTSession(c *gin.Context) {
 	enrichOrderWithAllowedChannels(h.payments, updated, &orderDetail)
 	enrichOrderWithRefundRecords(h.refunds, updated, &orderDetail)
 	orderpresenter.EnrichOrderDetailWithChatGPTSession(updated, &orderDetail, h.orders.ResolveChatGPTSessionEligibleProductIDs(updated))
+	enrichOrderWithInvoice(h.orders, updated, &orderDetail)
 	response.Success(c, orderDetail)
+}
+
+// SubmitInvoiceRequest 会员在已支付订单详情中提交开票申请。
+func (h *UserHandler) SubmitInvoiceRequest(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	orderNo := strings.TrimSpace(c.Param("order_no"))
+	if orderNo == "" {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_item_invalid", nil)
+		return
+	}
+	var req SubmitOrderInvoiceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	order, invoiceReq, err := h.orders.SubmitInvoiceRequestForUser(tenantFromRequest(c), orderNo, uid, req)
+	if err != nil {
+		respondOrderInvoiceError(c, err)
+		return
+	}
+
+	orderDetail := orderpresenter.NewOrderDetailTruncated(order)
+	enrichOrderWithAllowedChannels(h.payments, order, &orderDetail)
+	enrichOrderWithRefundRecords(h.refunds, order, &orderDetail)
+	orderpresenter.EnrichOrderDetailWithChatGPTSession(order, &orderDetail, h.orders.ResolveChatGPTSessionEligibleProductIDs(order))
+	eligible, feeRate := h.orders.ResolveInvoiceEligibility(order)
+	orderpresenter.EnrichOrderDetailWithInvoice(&orderDetail, eligible, feeRate, invoiceReq)
+	response.Success(c, orderDetail)
+}
+
+func respondOrderInvoiceError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, ErrOrderNotFound):
+		ginutil.RespondError(c, response.CodeNotFound, "error.order_not_found", nil)
+	case errors.Is(err, ErrGuestOrderNotFound):
+		ginutil.RespondError(c, response.CodeNotFound, "error.guest_order_not_found", nil)
+	case errors.Is(err, ErrOrderInvoiceOrderUnpaid):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_invoice_order_unpaid", nil)
+	case errors.Is(err, ErrOrderInvoiceNotEligible):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_invoice_not_eligible", nil)
+	case errors.Is(err, ErrOrderInvoiceTypeInvalid):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_invoice_type_invalid", nil)
+	case errors.Is(err, ErrOrderInvoiceTitleRequired):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_invoice_title_required", nil)
+	case errors.Is(err, ErrOrderInvoiceTaxNoRequired):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_invoice_tax_no_required", nil)
+	case errors.Is(err, ErrOrderInvoiceLocked):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_invoice_locked", nil)
+	case errors.Is(err, ErrOrderInvoiceNotFound):
+		ginutil.RespondError(c, response.CodeNotFound, "error.order_invoice_not_found", nil)
+	case errors.Is(err, ErrOrderInvoiceStatusInvalid):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.order_invoice_status_invalid", nil)
+	default:
+		ginutil.RespondError(c, response.CodeInternal, "error.order_update_failed", err)
+	}
 }
 
 func respondChatGPTSessionError(c *gin.Context, err error, guest bool) {

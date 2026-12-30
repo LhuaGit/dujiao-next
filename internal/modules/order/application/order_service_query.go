@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	productdomain "github.com/dujiao-next/internal/modules/catalog/product/domain"
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
@@ -15,6 +16,7 @@ import (
 	ordercontract "github.com/dujiao-next/internal/modules/order/contract"
 	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	"github.com/dujiao-next/internal/shared/jsonmap"
+	"github.com/dujiao-next/internal/shared/money"
 
 	"github.com/shopspring/decimal"
 )
@@ -704,16 +706,24 @@ func IsChatGPTSeriesProduct(product *productdomain.Product) bool {
 	return false
 }
 
-// ResolveChatGPTSessionEligibleProductIDs 返回订单中属于 ChatGPT 系列类目且为人工发货的商品 ID 集合。
+// ResolveChatGPTSessionEligibleProductIDs 返回订单中支持支付后提交 ChatGPT Session 的商品 ID 集合
+// （包括所有半自动直充渠道商品，以及属于 ChatGPT 系列类目的人工发货商品）。
 func (s *OrderService) ResolveChatGPTSessionEligibleProductIDs(order *orderdomain.Order) map[uint]bool {
 	result := make(map[uint]bool)
-	if order == nil || s == nil || s.productRepo == nil {
+	if order == nil || s == nil {
 		return result
 	}
 	seen := make(map[uint]struct{})
 	collect := func(items []orderdomain.OrderItem) {
 		for _, item := range items {
-			if item.ProductID == 0 || item.FulfillmentType != constants.FulfillmentTypeManual {
+			if item.ProductID == 0 {
+				continue
+			}
+			if constants.IsSemiAutoManualFulfillmentType(item.FulfillmentType) {
+				result[item.ProductID] = true
+				continue
+			}
+			if item.FulfillmentType != constants.FulfillmentTypeManual || s.productRepo == nil {
 				continue
 			}
 			if _, ok := seen[item.ProductID]; ok {
@@ -855,6 +865,10 @@ func (s *OrderService) submitChatGPTSession(
 		return nil, err
 	}
 
+	if s.semiAutoNotifier != nil {
+		s.semiAutoNotifier(targetOrder.ID, targetItem.ID)
+	}
+
 	reloaded, err := s.orderStore.GetByID(order.ID)
 	if err != nil {
 		return nil, ErrOrderFetchFailed
@@ -896,6 +910,16 @@ func locateChatGPTSessionTarget(
 		searchOrders = append(searchOrders, order)
 	}
 
+	isEligibleItem := func(it *orderdomain.OrderItem) bool {
+		if it == nil {
+			return false
+		}
+		if constants.IsSemiAutoManualFulfillmentType(it.FulfillmentType) {
+			return true
+		}
+		return it.FulfillmentType == constants.FulfillmentTypeManual && eligible[it.ProductID]
+	}
+
 	for _, candidateOrder := range searchOrders {
 		if childOrderNo != "" && !strings.EqualFold(strings.TrimSpace(candidateOrder.OrderNo), childOrderNo) {
 			continue
@@ -903,7 +927,7 @@ func locateChatGPTSessionTarget(
 		if itemIndex >= 0 {
 			if itemIndex < len(candidateOrder.Items) {
 				it := &candidateOrder.Items[itemIndex]
-				if it.FulfillmentType == constants.FulfillmentTypeManual && eligible[it.ProductID] {
+				if isEligibleItem(it) {
 					return candidateOrder, it
 				}
 			}
@@ -911,7 +935,7 @@ func locateChatGPTSessionTarget(
 		}
 		for i := range candidateOrder.Items {
 			it := &candidateOrder.Items[i]
-			if it.FulfillmentType == constants.FulfillmentTypeManual && eligible[it.ProductID] {
+			if isEligibleItem(it) {
 				return candidateOrder, it
 			}
 		}
@@ -1083,4 +1107,325 @@ func parseNumericTimestamp(raw interface{}) (int64, bool) {
 		}
 	}
 	return 0, false
+}
+
+// SubmitOrderInvoiceInput 买家/游客提交开票申请输入。
+type SubmitOrderInvoiceInput struct {
+	InvoiceType string
+	Title       string
+	TaxNo       string
+	Email       string
+	Remark      string
+}
+
+// AdminUpdateOrderInvoiceInput 管理端处理开票申请输入。
+type AdminUpdateOrderInvoiceInput struct {
+	Status     string
+	InvoiceNo  string
+	InvoiceURL string
+	AdminNote  string
+}
+
+func isOrderPaidForInvoice(order *orderdomain.Order) bool {
+	if order == nil || order.PaidAt == nil {
+		return false
+	}
+	switch strings.TrimSpace(order.Status) {
+	case constants.OrderStatusPaid,
+		constants.OrderStatusFulfilling,
+		constants.OrderStatusPartiallyDelivered,
+		constants.OrderStatusDelivered,
+		constants.OrderStatusCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
+func collectOrderItemsForInvoice(order *orderdomain.Order) []orderdomain.OrderItem {
+	if order == nil {
+		return nil
+	}
+	if len(order.Children) > 0 {
+		out := make([]orderdomain.OrderItem, 0, len(order.Children))
+		for i := range order.Children {
+			out = append(out, order.Children[i].Items...)
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	return order.Items
+}
+
+// ResolveInvoiceEligibility 判断订单是否支持开票及适用的最高开票费率（%）。
+// 注意：本方法会访问商品仓储（全局只读池），必须在开启 SQLite 写事务前调用。
+func (s *OrderService) ResolveInvoiceEligibility(order *orderdomain.Order) (bool, money.Amount) {
+	if order == nil {
+		return false, money.FromDecimal(decimal.Zero)
+	}
+	items := collectOrderItemsForInvoice(order)
+	eligible := false
+	maxRate := decimal.Zero
+	for _, item := range items {
+		if item.InvoiceSupported {
+			eligible = true
+			if item.InvoiceFeeRate.Decimal.GreaterThan(maxRate) {
+				maxRate = item.InvoiceFeeRate.Decimal
+			}
+		}
+	}
+	if eligible {
+		return true, money.FromDecimal(maxRate.Round(2))
+	}
+
+	// 兼容存量订单（下单时未快照或商品后置开启开票）：回查商品当前配置。
+	if s == nil || s.productRepo == nil || len(items) == 0 {
+		return false, money.FromDecimal(decimal.Zero)
+	}
+	seen := make(map[uint]struct{}, len(items))
+	for _, item := range items {
+		if item.ProductID == 0 {
+			continue
+		}
+		if _, ok := seen[item.ProductID]; ok {
+			continue
+		}
+		seen[item.ProductID] = struct{}{}
+		product, err := s.productRepo.GetByID(strconv.FormatUint(uint64(item.ProductID), 10))
+		if err != nil || product == nil {
+			continue
+		}
+		if product.InvoiceSupported {
+			eligible = true
+			if product.InvoiceFeeRate.Decimal.GreaterThan(maxRate) {
+				maxRate = product.InvoiceFeeRate.Decimal
+			}
+		}
+	}
+	return eligible, money.FromDecimal(maxRate.Round(2))
+}
+
+// GetOrderInvoiceRequest 查询订单的开票申请记录。
+func (s *OrderService) GetOrderInvoiceRequest(orderID uint) (*orderdomain.OrderInvoiceRequest, error) {
+	if s == nil || s.orderStore == nil || orderID == 0 {
+		return nil, nil
+	}
+	return s.orderStore.GetInvoiceRequestByOrderID(orderID)
+}
+
+// ListOrderInvoiceRequestsByOrderIDs 批量查询订单开票申请记录。
+func (s *OrderService) ListOrderInvoiceRequestsByOrderIDs(orderIDs []uint) ([]orderdomain.OrderInvoiceRequest, error) {
+	if s == nil || s.orderStore == nil || len(orderIDs) == 0 {
+		return []orderdomain.OrderInvoiceRequest{}, nil
+	}
+	return s.orderStore.ListInvoiceRequestsByOrderIDs(orderIDs)
+}
+
+// SubmitInvoiceRequestForUser 登录用户在已支付订单中提交或修改开票申请。
+func (s *OrderService) SubmitInvoiceRequestForUser(
+	tenant resellercontract.TenantContext,
+	orderNo string,
+	userID uint,
+	input SubmitOrderInvoiceInput,
+) (*orderdomain.Order, *orderdomain.OrderInvoiceRequest, error) {
+	order, err := s.GetOrderByUserOrderNoForTenant(tenant, orderNo, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s.submitInvoiceRequest(order, input)
+}
+
+// SubmitInvoiceRequestForGuest 游客在已支付订单中提交或修改开票申请。
+func (s *OrderService) SubmitInvoiceRequestForGuest(
+	tenant resellercontract.TenantContext,
+	orderNo, email, password string,
+	input SubmitOrderInvoiceInput,
+) (*orderdomain.Order, *orderdomain.OrderInvoiceRequest, error) {
+	order, err := s.GetOrderByGuestOrderNoForTenant(tenant, orderNo, email, password)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s.submitInvoiceRequest(order, input)
+}
+
+func (s *OrderService) submitInvoiceRequest(
+	order *orderdomain.Order,
+	input SubmitOrderInvoiceInput,
+) (*orderdomain.Order, *orderdomain.OrderInvoiceRequest, error) {
+	if order == nil {
+		return nil, nil, ErrOrderNotFound
+	}
+	if !isOrderPaidForInvoice(order) {
+		return nil, nil, ErrOrderInvoiceOrderUnpaid
+	}
+
+	// 事务外先解析开票资格与费率、用户邮箱，遵守 SQLite 单写连接约束。
+	eligible, feeRate := s.ResolveInvoiceEligibility(order)
+	if !eligible {
+		return nil, nil, ErrOrderInvoiceNotEligible
+	}
+
+	invoiceType := strings.ToLower(strings.TrimSpace(input.InvoiceType))
+	if invoiceType == "" {
+		invoiceType = constants.InvoiceTypeEnterprise
+	}
+	if invoiceType != constants.InvoiceTypeEnterprise && invoiceType != constants.InvoiceTypePersonal {
+		return nil, nil, ErrOrderInvoiceTypeInvalid
+	}
+
+	title := strings.TrimSpace(input.Title)
+	if title == "" || utf8.RuneCountInString(title) > 200 {
+		return nil, nil, ErrOrderInvoiceTitleRequired
+	}
+
+	taxNo := strings.ToUpper(strings.TrimSpace(input.TaxNo))
+	if invoiceType == constants.InvoiceTypeEnterprise {
+		if len(taxNo) < 6 || len(taxNo) > 64 {
+			return nil, nil, ErrOrderInvoiceTaxNoRequired
+		}
+	} else if len(taxNo) > 64 {
+		return nil, nil, ErrOrderInvoiceTaxNoRequired
+	}
+
+	email := strings.TrimSpace(input.Email)
+	if email == "" {
+		if order.UserID > 0 && s.userRepo != nil {
+			if user, err := s.userRepo.GetByID(order.UserID); err == nil && user != nil {
+				email = strings.TrimSpace(user.Email)
+			}
+		}
+		if email == "" {
+			email = strings.TrimSpace(order.GuestEmail)
+		}
+	}
+	if len(email) > 160 {
+		email = email[:160]
+	}
+
+	remark := strings.TrimSpace(input.Remark)
+	if utf8.RuneCountInString(remark) > 500 {
+		runes := []rune(remark)
+		remark = string(runes[:500])
+	}
+
+	orderAmount := order.TotalAmount.Decimal.Round(2)
+	if orderAmount.LessThan(decimal.Zero) {
+		orderAmount = decimal.Zero
+	}
+	feeAmount := orderAmount.Mul(feeRate.Decimal).Div(decimal.NewFromInt(100)).Round(2)
+	currency := strings.ToUpper(strings.TrimSpace(order.Currency))
+	if currency == "" {
+		currency = constants.SiteCurrencyDefault
+	}
+
+	now := time.Now().UTC()
+	req := &orderdomain.OrderInvoiceRequest{
+		OrderID:     order.ID,
+		OrderNo:     strings.TrimSpace(order.OrderNo),
+		UserID:      order.UserID,
+		InvoiceType: invoiceType,
+		Title:       title,
+		TaxNo:       taxNo,
+		Email:       email,
+		Remark:      remark,
+		FeeRate:     feeRate,
+		OrderAmount: money.FromDecimal(orderAmount),
+		FeeAmount:   money.FromDecimal(feeAmount),
+		Currency:    currency,
+		Status:      constants.InvoiceStatusPending,
+		AdminNote:   "",
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+
+	if err := s.orderStore.WithinTransaction(func(tx ordercontract.Transaction) error {
+		locked, err := tx.Orders().GetByIDForUpdate(order.ID)
+		if err != nil {
+			return err
+		}
+		if locked == nil {
+			return ErrOrderNotFound
+		}
+		if !isOrderPaidForInvoice(locked) {
+			return ErrOrderInvoiceOrderUnpaid
+		}
+		existing, err := tx.Orders().GetInvoiceRequestByOrderID(locked.ID)
+		if err != nil {
+			return err
+		}
+		if existing != nil && existing.Status == constants.InvoiceStatusIssued {
+			return ErrOrderInvoiceLocked
+		}
+		return tx.Orders().UpsertInvoiceRequest(req)
+	}); err != nil {
+		return nil, nil, err
+	}
+
+	saved, err := s.orderStore.GetInvoiceRequestByOrderID(order.ID)
+	if err != nil {
+		return nil, nil, ErrOrderFetchFailed
+	}
+	return order, saved, nil
+}
+
+// UpdateInvoiceRequestForAdmin 管理端审核/标记已开票/驳回开票申请。
+func (s *OrderService) UpdateInvoiceRequestForAdmin(
+	orderID uint,
+	adminID uint,
+	input AdminUpdateOrderInvoiceInput,
+) (*orderdomain.OrderInvoiceRequest, error) {
+	if orderID == 0 {
+		return nil, ErrOrderNotFound
+	}
+	status := strings.ToLower(strings.TrimSpace(input.Status))
+	switch status {
+	case constants.InvoiceStatusPending, constants.InvoiceStatusIssued, constants.InvoiceStatusRejected:
+	default:
+		return nil, ErrOrderInvoiceStatusInvalid
+	}
+
+	invoiceNo := strings.TrimSpace(input.InvoiceNo)
+	if len(invoiceNo) > 128 {
+		invoiceNo = invoiceNo[:128]
+	}
+	invoiceURL := strings.TrimSpace(input.InvoiceURL)
+	if len(invoiceURL) > 500 {
+		invoiceURL = invoiceURL[:500]
+	}
+	adminNote := strings.TrimSpace(input.AdminNote)
+	if utf8.RuneCountInString(adminNote) > 500 {
+		adminNote = string([]rune(adminNote)[:500])
+	}
+
+	now := time.Now().UTC()
+	var updated *orderdomain.OrderInvoiceRequest
+	if err := s.orderStore.WithinTransaction(func(tx ordercontract.Transaction) error {
+		existing, err := tx.Orders().GetInvoiceRequestByOrderID(orderID)
+		if err != nil {
+			return err
+		}
+		if existing == nil {
+			return ErrOrderInvoiceNotFound
+		}
+		existing.Status = status
+		existing.InvoiceNo = invoiceNo
+		existing.InvoiceURL = invoiceURL
+		existing.AdminNote = adminNote
+		existing.ProcessedBy = adminID
+		if status == constants.InvoiceStatusPending {
+			existing.ProcessedAt = nil
+		} else {
+			existing.ProcessedAt = &now
+		}
+		existing.UpdatedAt = now
+		if err := tx.Orders().UpdateInvoiceRequest(existing); err != nil {
+			return err
+		}
+		updated = existing
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return updated, nil
 }

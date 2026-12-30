@@ -125,6 +125,15 @@ func registerPeriodicTasks(scheduler *asynq.Scheduler, consumer *jobconsumer.Con
 			logger.Infow("scheduler_register_sms_catalog_sync_ok", "entry_id", entryID)
 		}
 	}
+	if consumer.SemiAutoService != nil {
+		task := queue.NewSemiAutoSweepTask()
+		entryID, err := scheduler.Register("@every 1m", task, asynq.Queue(queue.DefaultQueue))
+		if err != nil {
+			logger.Warnw("scheduler_register_semiauto_sweep_failed", "error", err)
+		} else {
+			logger.Infow("scheduler_register_semiauto_sweep_ok", "entry_id", entryID)
+		}
+	}
 }
 
 // Name 服务名称

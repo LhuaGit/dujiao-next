@@ -196,13 +196,28 @@
             </span>
           </div>
 
+          <ProductInvoiceNotice
+            :invoice-supported="product.invoice_supported"
+            :invoice-fee-rate="product.invoice_fee_rate"
+            variant="vault"
+          />
+
           <div
             v-if="product.fulfillment_type === 'sms'"
             class="mt-3 rounded-md border border-primary/20 bg-primary/5 px-[18px] py-3.5 text-xs"
           >
-            <div class="mb-2 flex items-center gap-1.5 font-bold text-foreground">
-              <Smartphone class="h-4 w-4 text-primary" />
-              <span>{{ t('productDetail.smsGuide.title') }}</span>
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 font-bold text-foreground">
+                <Smartphone class="h-4 w-4 text-primary" />
+                <span>{{ t('productDetail.smsGuide.title') }}</span>
+              </div>
+              <RouterLink
+                to="/guide#sms-guide"
+                class="inline-flex items-center gap-0.5 rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-semibold text-primary shadow-2xs ring-1 ring-primary/20 transition-colors hover:bg-primary hover:text-primary-foreground"
+              >
+                <span>{{ t('productDetail.smsGuide.openGuide') }}</span>
+                <ChevronRight class="h-3 w-3" aria-hidden="true" />
+              </RouterLink>
             </div>
             <ol class="list-decimal space-y-1.5 pl-4 leading-relaxed text-muted-foreground">
               <li>{{ t('productDetail.smsGuide.step1') }}</li>
@@ -210,6 +225,12 @@
               <li>{{ t('productDetail.smsGuide.step3') }}</li>
             </ol>
           </div>
+
+          <ProductChatGPTGuideCard
+            v-else-if="isChatGPTSeriesProduct(product)"
+            :fulfillment-type="product.fulfillment_type"
+            variant="vault"
+          />
         </div>
       </section>
 
@@ -282,7 +303,10 @@ import {
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { processHtmlForDisplay } from '../../utils/content'
+import { isChatGPTSeriesProduct } from '../../utils/chatgptSession'
 import { useProductDetail } from '../../composables/useProductDetail'
+import ProductChatGPTGuideCard from '../../components/guide/ProductChatGPTGuideCard.vue'
+import ProductInvoiceNotice from '../../components/product/ProductInvoiceNotice.vue'
 import VaultProductMobileBar from './components/VaultProductMobileBar.vue'
 
 const { t } = useI18n()

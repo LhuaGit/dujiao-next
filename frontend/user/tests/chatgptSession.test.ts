@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   collectChatGPTSessionItems,
+  isChatGPTSeriesProduct,
   isPaidChatGPTPlan,
   orderHasChatGPTSessionPanel,
   parseChatGPTSession,
@@ -115,4 +116,18 @@ test('collectChatGPTSessionItems extracts eligible manual ChatGPT items across c
   assert.equal(items[0].childOrderNo, 'DJ-CHILD-1')
   assert.equal(items[0].status, 'queued')
   assert.equal(items[0].summary?.email, 'buyer@example.com')
+})
+
+test('isChatGPTSeriesProduct matches ChatGPT category or product slugs and rejects unrelated products', () => {
+  assert.equal(isChatGPTSeriesProduct({ category: { slug: 'chatgpt-series' } }), true)
+  assert.equal(
+    isChatGPTSeriesProduct({ category: { slug: 'ai-plans', name: { 'zh-CN': 'ChatGPT 系列' } } }),
+    true,
+  )
+  assert.equal(isChatGPTSeriesProduct({ slug: 'chatgpt-plus', category: { slug: 'misc' } }), true)
+  assert.equal(
+    isChatGPTSeriesProduct({ slug: 'spotify-vip', category: { slug: 'music', name: { 'zh-CN': '音乐会员' } } }),
+    false,
+  )
+  assert.equal(isChatGPTSeriesProduct(null), false)
 })

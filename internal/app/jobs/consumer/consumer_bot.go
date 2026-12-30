@@ -56,7 +56,16 @@ func (c *Consumer) handleBotNotify(_ context.Context, task *asynq.Task) error {
 		"order_id":         payload.OrderID,
 		"telegram_user_id": payload.TelegramUserID,
 	}
+	if orderNo := strings.TrimSpace(payload.OrderNo); orderNo != "" {
+		requestBody["order_no"] = orderNo
+	}
 	switch payload.EventType {
+	case queue.BotNotifyEventOrderCreated:
+		if payload.OrderID == 0 {
+			logger.Debugw("worker_bot_notify_skip_invalid", "event_type", payload.EventType, "order_id", payload.OrderID, "telegram_user_id", payload.TelegramUserID)
+			return nil
+		}
+		path = "/internal/order-created"
 	case queue.BotNotifyEventOrderPaid:
 		if payload.OrderID == 0 {
 			logger.Debugw("worker_bot_notify_skip_invalid", "event_type", payload.EventType, "order_id", payload.OrderID, "telegram_user_id", payload.TelegramUserID)

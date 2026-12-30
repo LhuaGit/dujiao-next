@@ -1,6 +1,8 @@
 package container
 
 import (
+	"context"
+
 	catalogmappingbootstrap "github.com/dujiao-next/internal/bootstrap/catalogmapping"
 	telegrambroadcast "github.com/dujiao-next/internal/bootstrap/telegrambroadcast"
 	"github.com/dujiao-next/internal/logger"
@@ -34,6 +36,11 @@ import (
 	reconciliationprocurement "github.com/dujiao-next/internal/modules/reconciliation/infrastructure/procurementreader"
 	reconciliationqueue "github.com/dujiao-next/internal/modules/reconciliation/infrastructure/queueadapter"
 	reconciliationupstream "github.com/dujiao-next/internal/modules/reconciliation/infrastructure/upstreamreader"
+	semiautoapp "github.com/dujiao-next/internal/modules/semiauto/application"
+	semiautoclientfactory "github.com/dujiao-next/internal/modules/semiauto/infrastructure/clientfactory"
+	semiautogormstore "github.com/dujiao-next/internal/modules/semiauto/infrastructure/gormstore"
+	semiautoorderreader "github.com/dujiao-next/internal/modules/semiauto/infrastructure/orderreader"
+	semiautoqueue "github.com/dujiao-next/internal/modules/semiauto/infrastructure/queueadapter"
 	siteconnectionapp "github.com/dujiao-next/internal/modules/siteconnection/application"
 	smsreceiveapp "github.com/dujiao-next/internal/modules/smsreceive/application"
 	smsreceiveclientfactory "github.com/dujiao-next/internal/modules/smsreceive/infrastructure/clientfactory"
@@ -111,6 +118,27 @@ func (c *Container) initIntegrationServices() {
 		smsreceivegormstore.NewOrderLifecycle(gormdb.DB, c.QueueClient, c.SettingService, c.Config.Email),
 		smsClients,
 	)
+	semiAutoQueue := semiautoqueue.New(c.QueueClient)
+	c.SemiAutoService = semiautoapp.NewService(semiautoapp.Options{
+		Channels: c.SemiAutoChannelRepo,
+		Tasks:    c.SemiAutoTaskRepo,
+		Orders:   semiautoorderreader.New(c.OrderStore),
+		Lifecycle: semiautogormstore.NewOrderLifecycle(
+			gormdb.DB,
+			c.QueueClient,
+			c.SettingService,
+			c.Config.Email,
+			c.FulfillmentService,
+			c.DownstreamCallbackService,
+		),
+		Clients: semiautoclientfactory.New(c.Config.App.SecretKey),
+		Queue:   semiAutoQueue,
+	})
+	semiAutoQueue.SetFallbackRunner(func(ctx context.Context, taskID uint) error {
+		_, syncErr := c.SemiAutoService.SyncTask(ctx, taskID)
+		return syncErr
+	})
+	c.OrderService.SetSemiAutoNotifier(c.SemiAutoService.OnBuyerCredentialUpdated)
 	c.PaymentService = paymentapp.NewPaymentService(paymentapp.PaymentServiceOptions{
 		OrderStore:              c.OrderStore,
 		ProductRepo:             c.ProductRepo,

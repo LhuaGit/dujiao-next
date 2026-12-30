@@ -39,6 +39,8 @@ type Product struct {
 	AutoStockAvailable   int64             `json:"auto_stock_available"`
 	StockStatus          string            `json:"stock_status"`
 	IsSoldOut            bool              `json:"is_sold_out"`
+	InvoiceSupported     bool              `json:"invoice_supported"`
+	InvoiceFeeRate       money.Amount      `json:"invoice_fee_rate"`
 
 	PaymentChannelIDs []uint `json:"payment_channel_ids,omitempty"`
 

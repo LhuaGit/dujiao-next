@@ -69,6 +69,13 @@
         @updated="debouncedLoadOrder()"
       />
 
+      <OrderInvoicePanel
+        class="mb-[18px]"
+        :order="order"
+        mode="user"
+        @updated="debouncedLoadOrder()"
+      />
+
       <VaultOrderBody
         :order="order"
         variant="user"
@@ -86,6 +93,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import SmsReceivePanel from '../../components/order/SmsReceivePanel.vue'
 import OrderChatGPTSessionPanel from '../../components/order/OrderChatGPTSessionPanel.vue'
+import OrderInvoicePanel from '../../components/order/OrderInvoicePanel.vue'
 import VaultOrderBody from './components/VaultOrderBody.vue'
 import { useOrderDetail } from '../../composables/useOrderDetail'
 import { isSmsPanelEligible, scrollToSmsPanel } from '../../utils/smsOrder'

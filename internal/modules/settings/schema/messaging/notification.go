@@ -76,6 +76,7 @@ type NotificationChannelsSetting struct {
 // NotificationSceneSetting 通知场景开关
 type NotificationSceneSetting struct {
 	WalletRechargeSuccess    bool `json:"wallet_recharge_success"`
+	OrderCreated             bool `json:"order_created"`
 	OrderPaidSuccess         bool `json:"order_paid_success"`
 	ManualFulfillmentPending bool `json:"manual_fulfillment_pending"`
 	ExceptionAlert           bool `json:"exception_alert"`
@@ -97,6 +98,7 @@ type NotificationSceneTemplate struct {
 // NotificationTemplatesSetting 通知模板集合
 type NotificationTemplatesSetting struct {
 	WalletRechargeSuccess    NotificationSceneTemplate `json:"wallet_recharge_success"`
+	OrderCreated             NotificationSceneTemplate `json:"order_created"`
 	OrderPaidSuccess         NotificationSceneTemplate `json:"order_paid_success"`
 	ManualFulfillmentPending NotificationSceneTemplate `json:"manual_fulfillment_pending"`
 	ExceptionAlert           NotificationSceneTemplate `json:"exception_alert"`
@@ -153,6 +155,7 @@ type FeishuNotificationChannelPatch struct {
 // NotificationScenePatch 通知场景补丁
 type NotificationScenePatch struct {
 	WalletRechargeSuccess    *bool `json:"wallet_recharge_success"`
+	OrderCreated             *bool `json:"order_created"`
 	OrderPaidSuccess         *bool `json:"order_paid_success"`
 	ManualFulfillmentPending *bool `json:"manual_fulfillment_pending"`
 	ExceptionAlert           *bool `json:"exception_alert"`
@@ -161,6 +164,7 @@ type NotificationScenePatch struct {
 // NotificationTemplatesPatch 通知模板补丁
 type NotificationTemplatesPatch struct {
 	WalletRechargeSuccess    *NotificationSceneTemplatePatch `json:"wallet_recharge_success"`
+	OrderCreated             *NotificationSceneTemplatePatch `json:"order_created"`
 	OrderPaidSuccess         *NotificationSceneTemplatePatch `json:"order_paid_success"`
 	ManualFulfillmentPending *NotificationSceneTemplatePatch `json:"manual_fulfillment_pending"`
 	ExceptionAlert           *NotificationSceneTemplatePatch `json:"exception_alert"`
@@ -200,6 +204,7 @@ func NotificationCenterDefaultSetting() NotificationCenterSetting {
 		},
 		Scenes: NotificationSceneSetting{
 			WalletRechargeSuccess:    true,
+			OrderCreated:             true,
 			OrderPaidSuccess:         true,
 			ManualFulfillmentPending: true,
 			ExceptionAlert:           true,
@@ -219,32 +224,46 @@ func NotificationCenterDefaultSetting() NotificationCenterSetting {
 					Body:  "Customer: {{customer_label}}\nEmail: {{customer_email}}\nRecharge No: {{recharge_no}}\nAmount: {{amount}} {{currency}}\nChannel: {{payment_channel}}",
 				},
 			},
-			OrderPaidSuccess: NotificationSceneTemplate{
+			OrderCreated: NotificationSceneTemplate{
 				ZHCN: NotificationLocalizedTemplate{
-					Title: "订单支付成功通知",
-					Body:  "购买人：{{customer_label}}\n邮箱：{{customer_email}}\n订单号：{{order_no}}\n订单金额：{{amount}} {{currency}}\n支付渠道：{{payment_channel}}\n商品明细：\n{{items_summary}}\n交付摘要：{{delivery_summary}}",
+					Title: "新订单创建通知（{{order_no}}）",
+					Body:  "订单号：{{order_no}}\n购买人：{{customer_label}}\n邮箱：{{customer_email}}\n订单金额：{{amount}} {{currency}}\n订单状态：{{order_status}}\n商品明细：\n{{items_summary}}\n交付摘要：{{delivery_summary}}",
 				},
 				ZHTW: NotificationLocalizedTemplate{
-					Title: "訂單支付成功通知",
-					Body:  "購買人：{{customer_label}}\n郵箱：{{customer_email}}\n訂單號：{{order_no}}\n訂單金額：{{amount}} {{currency}}\n支付渠道：{{payment_channel}}\n商品明細：\n{{items_summary}}\n交付摘要：{{delivery_summary}}",
+					Title: "新訂單建立通知（{{order_no}}）",
+					Body:  "訂單號：{{order_no}}\n購買人：{{customer_label}}\n郵箱：{{customer_email}}\n訂單金額：{{amount}} {{currency}}\n訂單狀態：{{order_status}}\n商品明細：\n{{items_summary}}\n交付摘要：{{delivery_summary}}",
 				},
 				ENUS: NotificationLocalizedTemplate{
-					Title: "Order Payment Succeeded",
-					Body:  "Customer: {{customer_label}}\nEmail: {{customer_email}}\nOrder No: {{order_no}}\nAmount: {{amount}} {{currency}}\nChannel: {{payment_channel}}\nItems:\n{{items_summary}}\nDelivery Summary: {{delivery_summary}}",
+					Title: "New Order Created ({{order_no}})",
+					Body:  "Order No: {{order_no}}\nCustomer: {{customer_label}}\nEmail: {{customer_email}}\nAmount: {{amount}} {{currency}}\nOrder Status: {{order_status}}\nItems:\n{{items_summary}}\nDelivery Summary: {{delivery_summary}}",
+				},
+			},
+			OrderPaidSuccess: NotificationSceneTemplate{
+				ZHCN: NotificationLocalizedTemplate{
+					Title: "订单支付成功通知（{{order_no}}）",
+					Body:  "订单号：{{order_no}}\n购买人：{{customer_label}}\n邮箱：{{customer_email}}\n订单金额：{{amount}} {{currency}}\n支付渠道：{{payment_channel}}\n商品明细：\n{{items_summary}}\n交付摘要：{{delivery_summary}}",
+				},
+				ZHTW: NotificationLocalizedTemplate{
+					Title: "訂單支付成功通知（{{order_no}}）",
+					Body:  "訂單號：{{order_no}}\n購買人：{{customer_label}}\n郵箱：{{customer_email}}\n訂單金額：{{amount}} {{currency}}\n支付渠道：{{payment_channel}}\n商品明細：\n{{items_summary}}\n交付摘要：{{delivery_summary}}",
+				},
+				ENUS: NotificationLocalizedTemplate{
+					Title: "Order Payment Succeeded ({{order_no}})",
+					Body:  "Order No: {{order_no}}\nCustomer: {{customer_label}}\nEmail: {{customer_email}}\nAmount: {{amount}} {{currency}}\nChannel: {{payment_channel}}\nItems:\n{{items_summary}}\nDelivery Summary: {{delivery_summary}}",
 				},
 			},
 			ManualFulfillmentPending: NotificationSceneTemplate{
 				ZHCN: NotificationLocalizedTemplate{
-					Title: "待人工交付订单提醒",
-					Body:  "购买人：{{customer_label}}\n邮箱：{{customer_email}}\n订单号：{{order_no}}\n订单状态：{{order_status}}\n待处理商品：\n{{fulfillment_items_summary}}\n交付摘要：{{delivery_summary}}",
+					Title: "待人工交付订单提醒（{{order_no}}）",
+					Body:  "订单号：{{order_no}}\n购买人：{{customer_label}}\n邮箱：{{customer_email}}\n订单状态：{{order_status}}\n待处理商品：\n{{fulfillment_items_summary}}\n交付摘要：{{delivery_summary}}",
 				},
 				ZHTW: NotificationLocalizedTemplate{
-					Title: "待人工交付訂單提醒",
-					Body:  "購買人：{{customer_label}}\n郵箱：{{customer_email}}\n訂單號：{{order_no}}\n訂單狀態：{{order_status}}\n待處理商品：\n{{fulfillment_items_summary}}\n交付摘要：{{delivery_summary}}",
+					Title: "待人工交付訂單提醒（{{order_no}}）",
+					Body:  "訂單號：{{order_no}}\n購買人：{{customer_label}}\n郵箱：{{customer_email}}\n訂單狀態：{{order_status}}\n待處理商品：\n{{fulfillment_items_summary}}\n交付摘要：{{delivery_summary}}",
 				},
 				ENUS: NotificationLocalizedTemplate{
-					Title: "Manual Fulfillment Required",
-					Body:  "Customer: {{customer_label}}\nEmail: {{customer_email}}\nOrder No: {{order_no}}\nOrder Status: {{order_status}}\nPending Items:\n{{fulfillment_items_summary}}\nDelivery Summary: {{delivery_summary}}",
+					Title: "Manual Fulfillment Required ({{order_no}})",
+					Body:  "Order No: {{order_no}}\nCustomer: {{customer_label}}\nEmail: {{customer_email}}\nOrder Status: {{order_status}}\nPending Items:\n{{fulfillment_items_summary}}\nDelivery Summary: {{delivery_summary}}",
 				},
 			},
 			ExceptionAlert: NotificationSceneTemplate{
@@ -376,12 +395,14 @@ func NotificationCenterSettingToMap(setting NotificationCenterSetting) map[strin
 		},
 		"scenes": map[string]interface{}{
 			"wallet_recharge_success":    normalized.Scenes.WalletRechargeSuccess,
+			"order_created":              normalized.Scenes.OrderCreated,
 			"order_paid_success":         normalized.Scenes.OrderPaidSuccess,
 			"manual_fulfillment_pending": normalized.Scenes.ManualFulfillmentPending,
 			"exception_alert":            normalized.Scenes.ExceptionAlert,
 		},
 		"templates": map[string]interface{}{
 			"wallet_recharge_success":    notificationSceneTemplateToMap(normalized.Templates.WalletRechargeSuccess),
+			"order_created":              notificationSceneTemplateToMap(normalized.Templates.OrderCreated),
 			"order_paid_success":         notificationSceneTemplateToMap(normalized.Templates.OrderPaidSuccess),
 			"manual_fulfillment_pending": notificationSceneTemplateToMap(normalized.Templates.ManualFulfillmentPending),
 			"exception_alert":            notificationSceneTemplateToMap(normalized.Templates.ExceptionAlert),
@@ -473,6 +494,9 @@ func ApplyNotificationCenterSettingPatch(current NotificationCenterSetting, patc
 		if patch.Scenes.WalletRechargeSuccess != nil {
 			next.Scenes.WalletRechargeSuccess = *patch.Scenes.WalletRechargeSuccess
 		}
+		if patch.Scenes.OrderCreated != nil {
+			next.Scenes.OrderCreated = *patch.Scenes.OrderCreated
+		}
 		if patch.Scenes.OrderPaidSuccess != nil {
 			next.Scenes.OrderPaidSuccess = *patch.Scenes.OrderPaidSuccess
 		}
@@ -486,6 +510,9 @@ func ApplyNotificationCenterSettingPatch(current NotificationCenterSetting, patc
 	if patch.Templates != nil {
 		if patch.Templates.WalletRechargeSuccess != nil {
 			applyNotificationSceneTemplatePatch(&next.Templates.WalletRechargeSuccess, patch.Templates.WalletRechargeSuccess)
+		}
+		if patch.Templates.OrderCreated != nil {
+			applyNotificationSceneTemplatePatch(&next.Templates.OrderCreated, patch.Templates.OrderCreated)
 		}
 		if patch.Templates.OrderPaidSuccess != nil {
 			applyNotificationSceneTemplatePatch(&next.Templates.OrderPaidSuccess, patch.Templates.OrderPaidSuccess)
@@ -510,6 +537,8 @@ func (s NotificationSceneSetting) IsSceneEnabled(eventType string) bool {
 	switch strings.ToLower(strings.TrimSpace(eventType)) {
 	case constants.NotificationEventWalletRechargeSuccess:
 		return s.WalletRechargeSuccess
+	case constants.NotificationEventOrderCreated:
+		return s.OrderCreated
 	case constants.NotificationEventOrderPaidSuccess:
 		return s.OrderPaidSuccess
 	case constants.NotificationEventManualFulfillmentPending:
@@ -526,6 +555,8 @@ func (s NotificationTemplatesSetting) TemplateByEvent(eventType string) Notifica
 	switch strings.ToLower(strings.TrimSpace(eventType)) {
 	case constants.NotificationEventWalletRechargeSuccess:
 		return s.WalletRechargeSuccess
+	case constants.NotificationEventOrderCreated:
+		return s.OrderCreated
 	case constants.NotificationEventOrderPaidSuccess:
 		return s.OrderPaidSuccess
 	case constants.NotificationEventManualFulfillmentPending:
@@ -583,6 +614,7 @@ func DecodeNotificationCenterSetting(raw jsonmap.JSON, fallback NotificationCent
 
 	if scenesMap := settingsvalue.ToStringAnyMap(raw["scenes"]); scenesMap != nil {
 		next.Scenes.WalletRechargeSuccess = settingsvalue.ReadBool(scenesMap, "wallet_recharge_success", next.Scenes.WalletRechargeSuccess)
+		next.Scenes.OrderCreated = settingsvalue.ReadBool(scenesMap, "order_created", next.Scenes.OrderCreated)
 		next.Scenes.OrderPaidSuccess = settingsvalue.ReadBool(scenesMap, "order_paid_success", next.Scenes.OrderPaidSuccess)
 		next.Scenes.ManualFulfillmentPending = settingsvalue.ReadBool(scenesMap, "manual_fulfillment_pending", next.Scenes.ManualFulfillmentPending)
 		next.Scenes.ExceptionAlert = settingsvalue.ReadBool(scenesMap, "exception_alert", next.Scenes.ExceptionAlert)
@@ -591,6 +623,9 @@ func DecodeNotificationCenterSetting(raw jsonmap.JSON, fallback NotificationCent
 	if templatesMap := settingsvalue.ToStringAnyMap(raw["templates"]); templatesMap != nil {
 		if sceneMap := settingsvalue.ToStringAnyMap(templatesMap["wallet_recharge_success"]); sceneMap != nil {
 			next.Templates.WalletRechargeSuccess = notificationSceneTemplateFromMap(sceneMap, next.Templates.WalletRechargeSuccess)
+		}
+		if sceneMap := settingsvalue.ToStringAnyMap(templatesMap["order_created"]); sceneMap != nil {
+			next.Templates.OrderCreated = notificationSceneTemplateFromMap(sceneMap, next.Templates.OrderCreated)
 		}
 		if sceneMap := settingsvalue.ToStringAnyMap(templatesMap["order_paid_success"]); sceneMap != nil {
 			next.Templates.OrderPaidSuccess = notificationSceneTemplateFromMap(sceneMap, next.Templates.OrderPaidSuccess)
@@ -651,6 +686,7 @@ func notificationSceneTemplateToMap(template NotificationSceneTemplate) map[stri
 
 func normalizeNotificationTemplates(templates NotificationTemplatesSetting) NotificationTemplatesSetting {
 	templates.WalletRechargeSuccess = normalizeNotificationSceneTemplate(templates.WalletRechargeSuccess)
+	templates.OrderCreated = normalizeNotificationSceneTemplate(templates.OrderCreated)
 	templates.OrderPaidSuccess = normalizeNotificationSceneTemplate(templates.OrderPaidSuccess)
 	templates.ManualFulfillmentPending = normalizeNotificationSceneTemplate(templates.ManualFulfillmentPending)
 	templates.ExceptionAlert = normalizeNotificationSceneTemplate(templates.ExceptionAlert)

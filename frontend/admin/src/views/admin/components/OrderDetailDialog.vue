@@ -3,7 +3,9 @@ import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Copy, KeyRound, Package } from 'lucide-vue-next'
 import { adminAPI } from '@/api/admin'
-import type { AdminOrder, AdminOrderItem, AdminFulfillment, AdminProcurementOrder, AdminPayment } from '@/api/types'
+import type { AdminOrder, AdminOrderItem, AdminFulfillment, AdminProcurementOrder, AdminPayment, AdminSemiAutoTask } from '@/api/types'
+import OrderSemiAutoTaskCard from './OrderSemiAutoTaskCard.vue'
+import OrderInvoiceCard from './OrderInvoiceCard.vue'
 import IdCell from '@/components/IdCell.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogScrollContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -23,6 +25,8 @@ import {
 import {
   fulfillmentStatusLabel as fulfillmentStatusLabelMap,
   fulfillmentTypeLabel as fulfillmentTypeLabelMap,
+  isManualLikeFulfillmentType,
+  isSemiAutoManualFulfillmentType,
 } from '@/utils/fulfillment'
 import { formatDate, formatMoney, getLocalizedText, hasPositiveAmount } from '@/utils/format'
 import { providerTypeLabel as providerTypeLabelMap, paymentChannelTypeLabel as paymentChannelTypeLabelMap, formatFeeRate } from '@/utils/paymentChannelDisplay'
@@ -52,6 +56,13 @@ const detailLoading = ref(false)
 const detailError = ref('')
 const selectedOrder = ref<AdminOrder | null>(null)
 const procurementOrder = ref<AdminProcurementOrder | null | undefined>(null)
+const semiAutoTasksByItem = reactive<Record<number, AdminSemiAutoTask>>({})
+
+const clearSemiAutoTasks = () => {
+  Object.keys(semiAutoTasksByItem).forEach((key) => {
+    delete semiAutoTasksByItem[Number(key)]
+  })
+}
 
 const refundSubmitting = ref(false)
 const refundError = ref('')
@@ -185,7 +196,7 @@ const canCreateFulfillment = (order: AdminOrder | null) => {
   if (!order) return false
   if (order.fulfillment) return false
   if (order.parent_id == null && Array.isArray(order.children) && order.children.length > 0) return false
-  if (Array.isArray(order.items) && order.items.length > 0 && !order.items.every((item: AdminOrderItem) => item.fulfillment_type === 'manual')) {
+  if (Array.isArray(order.items) && order.items.length > 0 && !order.items.every((item: AdminOrderItem) => isManualLikeFulfillmentType(item.fulfillment_type))) {
     return false
   }
   return order.status === 'paid' || order.status === 'fulfilling'
@@ -194,7 +205,7 @@ const canCreateFulfillment = (order: AdminOrder | null) => {
 const canCreateChildFulfillment = (order: AdminOrder | null) => {
   if (!canCreateFulfillment(order)) return false
   if (!order || !order.items || !order.items.length) return false
-  return order.items.every((item: AdminOrderItem) => item.fulfillment_type === 'manual')
+  return order.items.every((item: AdminOrderItem) => isManualLikeFulfillmentType(item.fulfillment_type))
 }
 
 const formatManualValue = (value: unknown) => {
@@ -555,15 +566,65 @@ const submitManualConfirm = async () => {
   }
 }
 
+const hasSemiAutoOrderItems = (order: AdminOrder | null) => {
+  if (!order) return false
+  if (Array.isArray(order.items) && order.items.some((item) => isSemiAutoManualFulfillmentType(item.fulfillment_type))) {
+    return true
+  }
+  if (Array.isArray(order.children)) {
+    return order.children.some(
+      (child) => Array.isArray(child.items) && child.items.some((item) => isSemiAutoManualFulfillmentType(item.fulfillment_type)),
+    )
+  }
+  return false
+}
+
+const handleSemiAutoTaskUpdated = (task: AdminSemiAutoTask) => {
+  if (task?.order_item_id) {
+    semiAutoTasksByItem[task.order_item_id] = task
+  }
+}
+
+const handleSemiAutoOrderDelivered = async () => {
+  if (!selectedOrder.value) return
+  await fetchOrderDetail(Number(selectedOrder.value.id))
+  emit('refresh')
+}
+
+const handleInvoiceUpdated = async () => {
+  if (!selectedOrder.value) return
+  await fetchOrderDetail(Number(selectedOrder.value.id))
+  emit('refresh')
+}
+
 const fetchOrderDetail = async (orderId: number) => {
   detailLoading.value = true
   detailError.value = ''
   selectedOrder.value = null
   procurementOrder.value = null
+  clearSemiAutoTasks()
   try {
     const response = await adminAPI.getOrder(orderId)
     selectedOrder.value = response.data.data
     ensureRefundTabAvailable(selectedOrder.value)
+    if (hasSemiAutoOrderItems(selectedOrder.value)) {
+      try {
+        const semiRes = await adminAPI.getOrderSemiAutoTasks(orderId)
+        const rawData = semiRes.data?.data
+        const taskList: AdminSemiAutoTask[] = Array.isArray(rawData)
+          ? rawData
+          : Array.isArray(rawData?.items)
+            ? rawData.items
+            : []
+        taskList.forEach((task) => {
+          if (task?.order_item_id) {
+            semiAutoTasksByItem[task.order_item_id] = task
+          }
+        })
+      } catch {
+        // silently ignore if current role cannot query semiauto tasks
+      }
+    }
     try {
       const procRes = await adminAPI.getProcurementOrders({ order_no: selectedOrder.value?.order_no, page_size: 1 })
       const procList = procRes.data.data
@@ -660,6 +721,7 @@ const handleClose = () => {
   emit('update:modelValue', false)
   selectedOrder.value = null
   detailError.value = ''
+  clearSemiAutoTasks()
   refundTab.value = 'wallet'
   resetRefundForm()
   resetManualRefundForm()
@@ -857,7 +919,17 @@ watch(
           </div>
 
           <div class="rounded-xl border border-border bg-muted/20 p-4">
-            <h3 class="text-sm font-semibold text-foreground mb-3">{{ t('orderDetail.itemsTitle') }}</h3>
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold text-foreground">{{ t('orderDetail.itemsTitle') }}</h3>
+              <Button
+                v-if="canCreateFulfillment(selectedOrder)"
+                size="sm"
+                variant="secondary"
+                @click="handleOpenFulfillment(selectedOrder)"
+              >
+                {{ t('admin.orders.fulfillmentCreate') }}
+              </Button>
+            </div>
             <div v-if="selectedOrder.items && selectedOrder.items.length" class="space-y-3">
               <div v-for="item in selectedOrder.items" :key="item.id" class="flex flex-col gap-3 border-b border-border/60 pb-3 text-sm text-muted-foreground">
                 <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -953,6 +1025,16 @@ watch(
                         </div>
                       </div>
                     </div>
+                    <OrderSemiAutoTaskCard
+                      v-if="isSemiAutoManualFulfillmentType(item.fulfillment_type) && !(selectedOrder.children && selectedOrder.children.length)"
+                      :order-id="item.order_id || selectedOrder.id"
+                      :order-status="selectedOrder.status"
+                      :item="item"
+                      :task="semiAutoTasksByItem[item.id] || null"
+                      :has-buyer-session="Boolean(extractChatGPTSession(item.manual_form_submission))"
+                      @task-updated="handleSemiAutoTaskUpdated"
+                      @order-delivered="handleSemiAutoOrderDelivered"
+                    />
                   </div>
                   <div class="space-y-1 text-left md:text-right">
                     <div>{{ t('orderDetail.unitPriceLabel') }}：{{ formatMoney(item.original_unit_price, selectedOrder.currency) }}</div>
@@ -1091,6 +1173,16 @@ watch(
                             </div>
                           </div>
                         </div>
+                        <OrderSemiAutoTaskCard
+                          v-if="isSemiAutoManualFulfillmentType(item.fulfillment_type)"
+                          :order-id="item.order_id || child.id"
+                          :order-status="child.status"
+                          :item="item"
+                          :task="semiAutoTasksByItem[item.id] || null"
+                          :has-buyer-session="Boolean(extractChatGPTSession(item.manual_form_submission))"
+                          @task-updated="handleSemiAutoTaskUpdated"
+                          @order-delivered="handleSemiAutoOrderDelivered"
+                        />
                       </div>
                       <div class="space-y-1 text-left md:text-right">
                         <div>{{ t('orderDetail.unitPriceLabel') }}：{{ formatMoney(item.original_unit_price, selectedOrder.currency) }}</div>
@@ -1362,6 +1454,8 @@ watch(
               {{ manualConfirmSuccess }}
             </div>
           </div>
+
+          <OrderInvoiceCard :order="selectedOrder" @updated="handleInvoiceUpdated" />
 
           <div v-if="shouldShowRefundCard(selectedOrder)" class="rounded-xl border border-border bg-muted/20 p-4">
             <h3 class="text-sm font-semibold text-foreground mb-3">{{ t('admin.orders.refundCardTitle') }}</h3>

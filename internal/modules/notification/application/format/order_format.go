@@ -101,6 +101,8 @@ func notificationFulfillmentLabel(locale, fulfillmentType string) string {
 		return localizedNotificationText(locale, "上游交付", "上游交付", "Upstream")
 	case constants.FulfillmentTypeSMS:
 		return localizedNotificationText(locale, "自动接码", "自動接碼", "Auto SMS")
+	case constants.FulfillmentTypeXXChunManual:
+		return localizedNotificationText(locale, "半自动直充", "半自動直充", "Semi-Auto Recharge")
 	default:
 		return localizedNotificationText(locale, "人工交付", "人工交付", "Manual")
 	}
@@ -114,6 +116,8 @@ func NormalizeFulfillmentType(fulfillmentType string) string {
 		return constants.FulfillmentTypeUpstream
 	case constants.FulfillmentTypeSMS:
 		return constants.FulfillmentTypeSMS
+	case constants.FulfillmentTypeXXChunManual:
+		return constants.FulfillmentTypeXXChunManual
 	default:
 		return constants.FulfillmentTypeManual
 	}

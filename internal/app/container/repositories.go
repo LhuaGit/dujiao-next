@@ -30,6 +30,7 @@ import (
 	promotiongormstore "github.com/dujiao-next/internal/modules/promotion/infrastructure/gormstore"
 	reconciliationgormstore "github.com/dujiao-next/internal/modules/reconciliation/infrastructure/gormstore"
 	resellergormstore "github.com/dujiao-next/internal/modules/reseller/infrastructure/gormstore"
+	semiautogormstore "github.com/dujiao-next/internal/modules/semiauto/infrastructure/gormstore"
 	settingsstore "github.com/dujiao-next/internal/modules/settings/infrastructure/gormstore"
 	siteconnectiongormstore "github.com/dujiao-next/internal/modules/siteconnection/infrastructure/gormstore"
 	smsreceivegormstore "github.com/dujiao-next/internal/modules/smsreceive/infrastructure/gormstore"
@@ -89,5 +90,7 @@ func (c *Container) initRepositories() error {
 	c.SMSProviderRepo = smsreceivegormstore.NewProviderStore(db)
 	c.SMSBindingRepo = smsreceivegormstore.NewBindingStore(db)
 	c.SMSSessionRepo = smsreceivegormstore.NewSessionStore(db)
+	c.SemiAutoChannelRepo = semiautogormstore.NewChannelStore(db)
+	c.SemiAutoTaskRepo = semiautogormstore.NewTaskStore(db)
 	return nil
 }

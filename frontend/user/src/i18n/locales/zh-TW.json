@@ -241,9 +241,27 @@
     "smsSkuTitle": "選擇接碼檔位",
     "smsGuide": {
       "title": "自動接碼使用說明",
+      "openGuide": "查看接碼指南",
       "step1": "選擇上方接碼檔位並完成支付（每筆訂單分配 1 個專屬手機號）。",
       "step2": "付款後直接在「訂單詳情頁」即可使用，無需額外卡密或跳轉外部接碼頁。",
       "step3": "系統每 4 秒自動查碼，也可點擊「取得簡訊驗證碼」立即拉取；冷卻結束後未收到可線上換號。"
+    },
+    "chatgptGuide": {
+      "title": "ChatGPT 會員直充 · 怎麼用",
+      "openGuide": "查看使用指南",
+      "step1": "直接下單付款，全程無需提供 ChatGPT 帳號密碼，儲值到你自己的帳號，不換號也不共享。",
+      "step2": "在瀏覽器登入要儲值的 ChatGPT 帳號，依使用指南兩步複製登入資訊（Session），也可先在指南頁偵測目前帳號方案。",
+      "step3Manual": "付款後進入「訂單詳情頁」提交 Session，系統將自動排隊儲值，請耐心等候；開通後重新整理或重登 ChatGPT 即可生效。",
+      "step3Auto": "付款後在「訂單詳情頁」依指引貼上登入資訊即可自助完成儲值；開通後重新整理或重登 ChatGPT 即可生效。",
+      "warrantyBrief": "官方正規管道 · 質保 30 天不掉訂閱 · 非個人違規封號全額退款",
+      "viewWarranty": "質保說明"
+    },
+    "invoice": {
+      "supportedTitle": "支援開立發票",
+      "feeRateTag": "開票費率 {rate}%",
+      "freeTag": "免費開票",
+      "supportedWithRateDesc": "本商品支援開立發票（開票費率 {rate}%），支付完成後可在訂單詳情頁填寫抬頭與稅號提交申請。",
+      "supportedFreeDesc": "本商品支援免費開立發票，支付完成後可在訂單詳情頁填寫抬頭與稅號提交申請。"
     },
     "skuRequired": "請先選擇商品規格再購買",
     "skuFallback": "預設規格",
@@ -2075,5 +2093,55 @@
     "completedTitle": "本單已完成儲值交付",
     "completedDesc": "請重新整理或登出重新登入 ChatGPT（設定 → 訂閱）核驗方案生效狀態。",
     "completedDescWithEmail": "已為帳號 {email} 完成交付，請重新整理或登出重新登入 ChatGPT（設定 → 訂閱）核驗方案生效狀態。"
+  },
+  "orderInvoice": {
+    "title": "開票申請",
+    "subtitleWithRate": "本訂單支援開立發票，開票費率 {rate}%（預計稅費 {fee}）",
+    "subtitleFree": "本訂單支援免費開立發票，請填寫發票抬頭與稅號",
+    "status": {
+      "notRequested": "未申請",
+      "pending": "待開票",
+      "issued": "已開票",
+      "rejected": "已駁回"
+    },
+    "editAction": "修改開票資訊",
+    "resubmitAction": "修改並重新申請",
+    "issuedBanner": "發票已開立完成，請查收信箱或透過下方資訊取得。",
+    "downloadInvoice": "下載電子發票",
+    "rejectedBanner": "開票申請已被駁回，請核對資訊後重新提交。",
+    "pendingBanner": "開票申請已提交，正在等待工作人員處理，處理完成前可修改抬頭或稅號。",
+    "typeEnterprise": "企業發票",
+    "typePersonal": "個人發票",
+    "optional": "選填",
+    "formHint": "提交後工作人員將依填寫資訊開立電子發票並寄送至接收信箱。",
+    "cancelAction": "取消",
+    "submitAction": "提交開票申請",
+    "submitting": "提交中...",
+    "submitSuccess": "開票申請已提交，請耐心等待開立",
+    "submitFailed": "提交開票申請失敗，請檢查填寫內容後重試",
+    "fields": {
+      "type": "發票類型",
+      "amount": "開票金額",
+      "feeAmount": "含開票稅費",
+      "title": "發票抬頭",
+      "taxNo": "統一編號 / 稅號",
+      "email": "接收信箱",
+      "requestedAt": "申請時間",
+      "remark": "備註",
+      "invoiceNo": "發票號碼",
+      "adminNote": "處理說明",
+      "rejectReason": "駁回原因"
+    },
+    "placeholders": {
+      "titleEnterprise": "請輸入企業/單位全稱",
+      "titlePersonal": "請輸入個人姓名或「個人」",
+      "taxNo": "請輸入企業稅號 / 統一編號",
+      "email": "用於接收電子發票（預設使用下單信箱）",
+      "remark": "開票內容或其他補充要求（選填）"
+    },
+    "errors": {
+      "titleRequired": "請填寫發票抬頭",
+      "taxNoRequired": "企業開票必須填寫統一編號 / 稅號"
+    }
   }
 }

@@ -35,6 +35,7 @@ import (
 	promotiontransport "github.com/dujiao-next/internal/modules/promotion/transport/http"
 	reconciliationtransport "github.com/dujiao-next/internal/modules/reconciliation/transport/http"
 	resellertransport "github.com/dujiao-next/internal/modules/reseller/transport/http/admin"
+	semiautotransport "github.com/dujiao-next/internal/modules/semiauto/transport/http"
 	settingstransport "github.com/dujiao-next/internal/modules/settings/transport/http"
 	siteconnectiontransport "github.com/dujiao-next/internal/modules/siteconnection/transport/http"
 	smsreceivetransport "github.com/dujiao-next/internal/modules/smsreceive/transport/http"
@@ -201,6 +202,9 @@ func registerAdminRoutes(
 		c.SMSBindingService,
 		c.SMSSessionService,
 	))
+
+	// 半自动直充渠道配置与订单关联任务管理
+	semiautotransport.RegisterAdminRoutes(authorized, semiautotransport.NewAdminHandler(c.SemiAutoService))
 
 	// 商品映射管理
 	mappinghttp.RegisterAdminRoutes(authorized, adminCatalogProductMappingHandler)

@@ -248,3 +248,64 @@ func TestServiceDispatchSingleEventSendsFeishuAndRecordsEachRecipient(t *testing
 		t.Fatalf("unexpected feishu log statuses: %#v", statuses)
 	}
 }
+
+func TestServiceDispatchOrderCreatedAndLegacyTemplateIncludesOrderNo(t *testing.T) {
+	logService := NewLogService(&notificationLogRepositoryStub{})
+	feishuSender := &notificationFeishuStub{}
+	setting := settingsmessaging.NotificationCenterDefaultSetting()
+	setting.DefaultLocale = constants.LocaleZhCN
+	setting.Channels.Feishu = settingsmessaging.FeishuNotificationChannelSetting{
+		Enabled:       true,
+		AppID:         "cli_demo",
+		AppSecret:     "secret",
+		ReceiveIDType: settingsmessaging.FeishuReceiveIDTypeChatID,
+		Recipients:    []string{"oc_success"},
+	}
+	// 模拟老配置：自定义模板里漏写了 {{order_no}}，系统仍需自动附带订单号
+	setting.Templates.OrderPaidSuccess.ZHCN = settingsmessaging.NotificationLocalizedTemplate{
+		Title: "订单支付成功通知",
+		Body:  "金额：{{amount}} {{currency}}",
+	}
+	service := NewService(notificationSettingsStub{notification: setting}, nil, nil, nil, logService, nil, feishuSender)
+
+	if err := service.Dispatch(context.Background(), queue.NotificationDispatchPayload{
+		EventType: constants.NotificationEventOrderCreated,
+		BizType:   constants.NotificationBizTypeOrder,
+		BizID:     101,
+		Locale:    constants.LocaleZhCN,
+		Force:     true,
+		Data: map[string]interface{}{
+			"order_no":       "DJ-CREATED-101",
+			"amount":         "88.00",
+			"currency":       "CNY",
+			"customer_label": "buyer@example.com",
+		},
+	}); err != nil {
+		t.Fatalf("dispatch order_created failed: %v", err)
+	}
+
+	if err := service.Dispatch(context.Background(), queue.NotificationDispatchPayload{
+		EventType: constants.NotificationEventOrderPaidSuccess,
+		BizType:   constants.NotificationBizTypeOrder,
+		BizID:     101,
+		Locale:    constants.LocaleZhCN,
+		Force:     true,
+		Data: map[string]interface{}{
+			"order_no": "DJ-PAID-101",
+			"amount":   "88.00",
+			"currency": "CNY",
+		},
+	}); err != nil {
+		t.Fatalf("dispatch order_paid_success failed: %v", err)
+	}
+
+	if len(feishuSender.calls) != 2 {
+		t.Fatalf("expected 2 feishu calls, got %d", len(feishuSender.calls))
+	}
+	if !strings.Contains(feishuSender.calls[0].message, "DJ-CREATED-101") {
+		t.Fatalf("order_created message missing order_no: %q", feishuSender.calls[0].message)
+	}
+	if !strings.Contains(feishuSender.calls[1].message, "DJ-PAID-101") {
+		t.Fatalf("order_paid_success legacy template message missing order_no: %q", feishuSender.calls[1].message)
+	}
+}

@@ -2,7 +2,7 @@ package orderhttp
 
 import "github.com/gin-gonic/gin"
 
-// RegisterAdminRoutes 注册后台订单路由（列表/详情/状态更新）。
+// RegisterAdminRoutes 注册后台订单路由（列表/详情/状态更新/开票处理）。
 func RegisterAdminRoutes(authorized gin.IRoutes, handler *AdminHandler) {
 	if authorized == nil || handler == nil {
 		panic("order admin routes: required dependency is nil")
@@ -10,6 +10,7 @@ func RegisterAdminRoutes(authorized gin.IRoutes, handler *AdminHandler) {
 	authorized.GET("/orders", handler.AdminListOrders)
 	authorized.GET("/orders/:id", handler.AdminGetOrder)
 	authorized.PATCH("/orders/:id", handler.AdminUpdateOrderStatus)
+	authorized.PUT("/orders/:id/invoice-request", handler.AdminUpdateOrderInvoiceRequest)
 }
 
 // RegisterAdminRefundRoutes 注册后台退款只读路由。
@@ -66,6 +67,14 @@ func RegisterUserChatGPTSessionRoute(user gin.IRoutes, handler *UserHandler) {
 	user.POST("/orders/:order_no/chatgpt-session", handler.SubmitChatGPTSession)
 }
 
+// RegisterUserInvoiceRoute 注册前台用户已支付订单提交开票申请路由。
+func RegisterUserInvoiceRoute(user gin.IRoutes, handler *UserHandler) {
+	if user == nil || handler == nil {
+		panic("order user invoice route: required dependency is nil")
+	}
+	user.POST("/orders/:order_no/invoice-request", handler.SubmitInvoiceRequest)
+}
+
 // RegisterGuestReadRoutes 注册前台游客订单只读路由。
 func RegisterGuestReadRoutes(guest gin.IRoutes, handler *GuestHandler) {
 	if guest == nil || handler == nil {
@@ -82,6 +91,14 @@ func RegisterGuestChatGPTSessionRoute(guest gin.IRoutes, handler *GuestHandler) 
 		panic("order guest chatgpt session route: required dependency is nil")
 	}
 	guest.POST("/orders/:order_no/chatgpt-session", handler.SubmitGuestChatGPTSession)
+}
+
+// RegisterGuestInvoiceRoute 注册前台游客已支付订单提交开票申请路由。
+func RegisterGuestInvoiceRoute(guest gin.IRoutes, handler *GuestHandler) {
+	if guest == nil || handler == nil {
+		panic("order guest invoice route: required dependency is nil")
+	}
+	guest.POST("/orders/:order_no/invoice-request", handler.SubmitGuestInvoiceRequest)
 }
 
 // RegisterUserPreviewRoute 注册前台用户订单预览路由。
