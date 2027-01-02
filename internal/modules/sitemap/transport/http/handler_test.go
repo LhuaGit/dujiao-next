@@ -13,8 +13,12 @@ import (
 type fakeGenerator struct {
 	xml    string
 	robots string
+	llms   string
 	err    error
 	base   string
+	name   string
+	desc   string
+	curr   string
 }
 
 func (f *fakeGenerator) Generate(_ context.Context, baseURL string) (string, error) {
@@ -27,13 +31,28 @@ func (f *fakeGenerator) GenerateRobots(baseURL string) string {
 	return f.robots
 }
 
+func (f *fakeGenerator) GenerateLLMsTxt(_ context.Context, baseURL, siteName, siteDescription, currency string) (string, error) {
+	f.base = baseURL
+	f.name = siteName
+	f.desc = siteDescription
+	f.curr = currency
+	return f.llms, f.err
+}
+
 type fakeBrand struct {
-	url string
-	err error
+	url  string
+	name string
+	desc string
+	curr string
+	err  error
 }
 
 func (f fakeBrand) GetSiteURL() (string, error) {
 	return f.url, f.err
+}
+
+func (f fakeBrand) GetSiteLLMsMeta() (string, string, string) {
+	return f.name, f.desc, f.curr
 }
 
 func TestGetSitemapUsesConfiguredSiteURL(t *testing.T) {
@@ -108,5 +127,32 @@ func TestGetRobotsFallsBackWhenGeneratorMissing(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "User-agent: *") {
 		t.Fatalf("unexpected robots body %q", w.Body.String())
+	}
+}
+
+func TestGetLLMsTxtReturnsMarkdown(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	gen := &fakeGenerator{llms: "# AGISoftLab\n"}
+	handler := NewHandler(gen, fakeBrand{
+		url:  "https://shop.agisoftlab.com/",
+		name: "AGISoftLab",
+		desc: "Direct AI top-ups",
+		curr: "CNY",
+	})
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/llms.txt", nil)
+
+	handler.GetLLMsTxt(c)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status want 200 got %d", w.Code)
+	}
+	if !strings.Contains(w.Header().Get("Content-Type"), "text/markdown") {
+		t.Fatalf("unexpected content type %q", w.Header().Get("Content-Type"))
+	}
+	if gen.base != "https://shop.agisoftlab.com" || gen.name != "AGISoftLab" || gen.curr != "CNY" {
+		t.Fatalf("unexpected llms args: base=%q name=%q curr=%q", gen.base, gen.name, gen.curr)
 	}
 }

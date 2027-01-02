@@ -28,6 +28,7 @@ import (
 	upstreamwiring "github.com/dujiao-next/internal/bootstrap/upstreamapi"
 	userauthwiring "github.com/dujiao-next/internal/bootstrap/userauth"
 	walletbootstrap "github.com/dujiao-next/internal/bootstrap/wallet"
+	webseo "github.com/dujiao-next/internal/bootstrap/webseo"
 	"github.com/dujiao-next/internal/cache"
 	"github.com/dujiao-next/internal/config"
 	"github.com/dujiao-next/internal/constants"
@@ -292,7 +293,11 @@ func SetupRouter(cfg *config.Config, c *container.Container) *gin.Engine {
 		if err := web.RegisterAdmin(r, cfg.Web.AdminPath, web.AdminFS()); err != nil {
 			log.Sugar().Fatalf("注册 admin SPA 失败: %v", err)
 		}
-		if err := web.RegisterUser(r, web.UserFS()); err != nil {
+		if err := web.RegisterUser(
+			r,
+			web.UserFS(),
+			web.WithSEOResolver(webseo.New(c.SettingService, c.ProductRepo, c.ContentPostService)),
+		); err != nil {
 			log.Sugar().Fatalf("注册 user SPA 失败: %v", err)
 		}
 	}

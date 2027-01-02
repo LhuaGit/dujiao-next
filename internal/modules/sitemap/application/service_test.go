@@ -96,3 +96,24 @@ func TestGenerateCachesRenderedDocument(t *testing.T) {
 		t.Fatalf("cache miss source calls: catalog=%d posts=%d", catalog.calls, posts.calls)
 	}
 }
+
+func TestGenerateLLMsTxtRendersCatalogAndCaches(t *testing.T) {
+	catalog := &catalogStub{}
+	posts := &postStub{}
+	cache := &cacheStub{}
+	service, err := NewService(catalog, posts, cache)
+	if err != nil {
+		t.Fatalf("new service failed: %v", err)
+	}
+
+	doc, err := service.GenerateLLMsTxt(context.Background(), "https://example.com/", "AGISoftLab", "Direct AI top-ups", "CNY")
+	if err != nil {
+		t.Fatalf("generate llms.txt failed: %v", err)
+	}
+	if cache.setKey != "sitemap:llms:https://example.com" {
+		t.Fatalf("cache key got %q", cache.setKey)
+	}
+	if doc == "" || cache.setValue != doc {
+		t.Fatalf("expected rendered llms.txt to be cached, got %q", doc)
+	}
+}

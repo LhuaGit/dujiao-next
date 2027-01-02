@@ -160,12 +160,19 @@ func RegisterAdmin(r *gin.Engine, prefix string, fsys fs.FS) error {
 //
 // 由于 NoRoute 在所有显式路由（API、uploads、health、admin）之后才匹配，
 // 这里不需要做路径前缀剥离；命中真实文件返回文件，否则 fallback 到 index.html。
-func RegisterUser(r *gin.Engine, fsys fs.FS) error {
+func RegisterUser(r *gin.Engine, fsys fs.FS, opts ...UserOption) error {
 	if r == nil {
 		return errors.New("nil gin engine")
 	}
 	if fsys == nil {
 		return errors.New("nil user filesystem")
+	}
+
+	var cfg userHandlerConfig
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&cfg)
+		}
 	}
 
 	indexCached, err := fs.ReadFile(fsys, "index.html")
@@ -174,6 +181,16 @@ func RegisterUser(r *gin.Engine, fsys fs.FS) error {
 	}
 
 	fileServer := http.FileServer(http.FS(fsys))
+
+	serveUserIndex := func(c *gin.Context) {
+		body := indexCached
+		if cfg.seoResolver != nil && (c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead) {
+			if seo := cfg.seoResolver.Resolve(c.Request.Context(), c.Request.URL.Path, resolveRequestBaseURL(c)); seo != nil {
+				body = injectPageSEO(indexCached, seo)
+			}
+		}
+		serveIndex(c, body)
+	}
 
 	r.NoRoute(func(c *gin.Context) {
 		// 后端保留前缀下的未命中请求必须保持 404，不能被 SPA 兜底成 200 HTML：
@@ -186,16 +203,34 @@ func RegisterUser(r *gin.Engine, fsys fs.FS) error {
 
 		fp := strings.TrimPrefix(c.Request.URL.Path, "/")
 		if fp == "" || fp == "index.html" {
-			serveIndex(c, indexCached)
+			serveUserIndex(c)
 			return
 		}
 		if hasFile(fsys, fp) {
 			serveAsset(c, fileServer, fp)
 			return
 		}
-		serveIndex(c, indexCached)
+		serveUserIndex(c)
 	})
 	return nil
+}
+
+func resolveRequestBaseURL(c *gin.Context) string {
+	scheme := "https"
+	if c.Request.TLS == nil && c.GetHeader("X-Forwarded-Proto") == "" {
+		scheme = "http"
+	}
+	if proto := strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")); proto != "" {
+		scheme = proto
+	}
+	host := strings.TrimSpace(c.Request.Host)
+	if forwardedHost := strings.TrimSpace(c.GetHeader("X-Forwarded-Host")); forwardedHost != "" {
+		host = forwardedHost
+	}
+	if host == "" {
+		return ""
+	}
+	return scheme + "://" + host
 }
 
 func hasFile(fsys fs.FS, name string) bool {

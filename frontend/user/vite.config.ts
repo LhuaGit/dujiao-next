@@ -75,6 +75,10 @@ export default defineConfig(({ mode }) => ({
         target: 'http://localhost:8080',
         changeOrigin: false,
       },
+      '/llms.txt': {
+        target: 'http://localhost:8080',
+        changeOrigin: false,
+      },
     }
   },
 }))

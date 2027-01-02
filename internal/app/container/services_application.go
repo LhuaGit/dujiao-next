@@ -2,11 +2,14 @@ package container
 
 import (
 	"context"
+	"strings"
 
+	"github.com/dujiao-next/internal/htmltext"
 	"github.com/dujiao-next/internal/logger"
 	"github.com/dujiao-next/internal/modules/content/infrastructure/gormstore"
 	"github.com/dujiao-next/internal/platform/database/gormdb"
 	"github.com/dujiao-next/internal/queue"
+	"github.com/dujiao-next/internal/shared/jsonmap"
 
 	adproxyapp "github.com/dujiao-next/internal/modules/adproxy/application"
 	adproxygateway "github.com/dujiao-next/internal/modules/adproxy/infrastructure/adgateway"
@@ -70,8 +73,15 @@ func (c *Container) initApplicationServices() {
 			}
 			result := make([]sitemapcontract.PublishedPost, 0, len(posts))
 			for _, post := range posts {
+				summary := pickSitemapLocalized(post.SummaryJSON)
+				if summary == "" {
+					summary = truncateSitemapPlain(htmltext.StripToPlainText(pickSitemapLocalized(post.ContentJSON)), 140)
+				}
 				result = append(result, sitemapcontract.PublishedPost{
 					Slug:        post.Slug,
+					Type:        post.Type,
+					Title:       pickSitemapLocalized(post.TitleJSON),
+					Summary:     summary,
 					CreatedAt:   post.CreatedAt,
 					PublishedAt: post.PublishedAt,
 				})
@@ -151,4 +161,36 @@ func (c *Container) initApplicationServices() {
 		gormstore.NewBannerStore(gormdb.DB),
 		contentapp.SystemClock{},
 	)
+}
+
+func pickSitemapLocalized(m jsonmap.JSON) string {
+	if m == nil {
+		return ""
+	}
+	for _, key := range []string{"zh-CN", "en-US", "zh-TW"} {
+		if raw, ok := m[key]; ok {
+			if s, ok := raw.(string); ok {
+				if trimmed := strings.TrimSpace(s); trimmed != "" {
+					return trimmed
+				}
+			}
+		}
+	}
+	for _, raw := range m {
+		if s, ok := raw.(string); ok {
+			if trimmed := strings.TrimSpace(s); trimmed != "" {
+				return trimmed
+			}
+		}
+	}
+	return ""
+}
+
+func truncateSitemapPlain(s string, maxRunes int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	runes := []rune(s)
+	if len(runes) <= maxRunes {
+		return s
+	}
+	return strings.TrimSpace(string(runes[:maxRunes])) + "…"
 }

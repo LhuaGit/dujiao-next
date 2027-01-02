@@ -2,12 +2,15 @@ import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
 import { useAppStore } from '../stores/app'
 import { getImageUrl } from '../utils/image'
+import { buildWebsiteJsonLd } from '../utils/seoSchema'
 
 export interface PageSeoOptions {
   /** 页面专属标题；若与站点名相同，仅展示站点名 */
   title?: () => string | undefined | null
   /** 页面描述；缺省时回落到站点全局描述 */
   description?: () => string | undefined | null
+  /** 页面关键词；缺省时回落到站点全局 SEO keywords */
+  keywords?: () => string | undefined | null
   /** 分享图：可填绝对 URL、相对路径或上传图 key（自动走 getImageUrl） */
   image?: () => string | undefined | null
   /** 规范化路径（如 /products/foo），缺省时取当前 location.pathname */
@@ -16,6 +19,8 @@ export interface PageSeoOptions {
   type?: () => string | undefined | null
   /** 标识页面不该被索引（私密页/动态查询页） */
   noindex?: () => boolean
+  /** 附加 JSON-LD 结构化数据（支持单个对象或数组） */
+  jsonLd?: () => Record<string, unknown> | Array<Record<string, unknown>> | null | undefined
 }
 
 const trimSlashEnd = (s: string) => s.replace(/\/+$/, '')
@@ -53,12 +58,24 @@ export function usePageSeo(options: PageSeoOptions = {}) {
     const lang = appStore.locale
     const seo = appStore.config?.seo
     const localized = seo?.description?.[lang]
+    if (localized && String(localized).trim()) return String(localized).trim()
+    const brandDesc = appStore.config?.brand?.site_description?.[lang]
+    return brandDesc ? String(brandDesc).trim() : ''
+  })
+
+  const siteKeywords = computed(() => {
+    const lang = appStore.locale
+    const localized = appStore.config?.seo?.keywords?.[lang]
     return localized ? String(localized).trim() : ''
   })
 
   const defaultImage = computed(() => {
     const seo = appStore.config?.seo as { default_og_image?: string } | undefined
-    return seo?.default_og_image ? String(seo.default_og_image).trim() : ''
+    if (seo?.default_og_image && String(seo.default_og_image).trim()) {
+      return String(seo.default_og_image).trim()
+    }
+    const brandLogo = appStore.config?.brand?.site_logo || appStore.config?.brand?.site_icon
+    return brandLogo ? String(brandLogo).trim() : ''
   })
 
   const pageTitle = computed(() => {
@@ -79,14 +96,24 @@ export function usePageSeo(options: PageSeoOptions = {}) {
     return siteDescription.value || undefined
   })
 
-  const fullCanonical = computed(() => {
+  const fullKeywords = computed(() => {
+    const pageKw = options.keywords?.()
+    if (pageKw && String(pageKw).trim()) return String(pageKw).trim()
+    return siteKeywords.value || undefined
+  })
+
+  const normalizedPath = computed(() => {
     const explicit = options.canonicalPath?.()
     let path = explicit && String(explicit).trim() ? String(explicit).trim() : ''
     if (!path && typeof window !== 'undefined') path = window.location.pathname
     if (!path) path = '/'
     if (!path.startsWith('/')) path = '/' + path
-    if (!baseUrl.value) return path
-    return baseUrl.value + path
+    return path
+  })
+
+  const fullCanonical = computed(() => {
+    if (!baseUrl.value) return normalizedPath.value
+    return baseUrl.value + normalizedPath.value
   })
 
   const fullImage = computed(() => {
@@ -100,7 +127,33 @@ export function usePageSeo(options: PageSeoOptions = {}) {
     return undefined
   })
 
+  const resolvedJsonLd = computed<Array<Record<string, unknown>>>(() => {
+    const raw = options.jsonLd?.()
+    const list: Array<Record<string, unknown>> = []
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (item && typeof item === 'object') list.push(item)
+      }
+    } else if (raw && typeof raw === 'object') {
+      list.push(raw)
+    }
+
+    if (list.length === 0 && normalizedPath.value === '/' && baseUrl.value && siteName.value) {
+      const logo = defaultImage.value ? resolveImage(defaultImage.value, baseUrl.value) : undefined
+      return buildWebsiteJsonLd({
+        siteName: String(appStore.config?.brand?.site_name || siteName.value).trim(),
+        siteUrl: baseUrl.value,
+        description: siteDescription.value || undefined,
+        logoUrl: logo || undefined,
+      })
+    }
+    return list
+  })
+
   useHead({
+    htmlAttrs: {
+      lang: () => appStore.locale || 'zh-CN',
+    },
     title: () => fullTitle.value,
     link: () => {
       if (!fullCanonical.value) return []
@@ -115,6 +168,9 @@ export function usePageSeo(options: PageSeoOptions = {}) {
 
       if (fullDescription.value) {
         tags.push({ name: 'description', content: fullDescription.value })
+      }
+      if (fullKeywords.value) {
+        tags.push({ name: 'keywords', content: fullKeywords.value })
       }
 
       const ogType = (options.type?.() && String(options.type()).trim()) || 'website'
@@ -132,5 +188,11 @@ export function usePageSeo(options: PageSeoOptions = {}) {
 
       return tags
     },
+    script: () =>
+      resolvedJsonLd.value.map((schema, index) => ({
+        key: `jsonld-${index}`,
+        type: 'application/ld+json',
+        innerHTML: JSON.stringify(schema),
+      })),
   })
 }

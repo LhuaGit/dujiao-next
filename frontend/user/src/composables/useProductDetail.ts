@@ -15,6 +15,7 @@ import { normalizeAutoStock, resolveSkuAvailableStock, resolveSkuStockDisplay, t
 import { useLocalized, useProductLabels } from './useProduct'
 import { toast } from './useToast'
 import { useAffiliateProductLink } from './useAffiliateProductLink'
+import { buildBreadcrumbJsonLd, stripHtmlToText } from '../utils/seoSchema'
 
 /**
  * 商品详情页的全部业务逻辑（数据加载、SKU/数量、促销/会员/批发定价、库存约束、
@@ -594,7 +595,15 @@ export function useProductDetail(options: { onLoaded?: () => void } = {}) {
   })
 
   useHead({
-    title: () => product.value ? getLocalizedText(product.value.title) : '',
+    htmlAttrs: {
+      lang: () => appStore.locale || 'zh-CN',
+    },
+    title: () => {
+      if (!product.value) return ''
+      const title = getLocalizedText(product.value.title)
+      const siteName = String(appStore.config?.brand?.site_name || '').trim()
+      return siteName && title !== siteName ? `${title} - ${siteName}` : title
+    },
     link: () => {
       if (!canonicalUrl.value) return []
       return [{ rel: 'canonical', href: canonicalUrl.value }]
@@ -603,7 +612,10 @@ export function useProductDetail(options: { onLoaded?: () => void } = {}) {
       if (!product.value) return []
       const seoMeta = product.value.seo_meta || {}
       const seoKeywords = getLocalizedText(seoMeta.keywords) || (typeof seoMeta.keywords === 'string' ? seoMeta.keywords : '')
-      const seoDescription = getLocalizedText(seoMeta.description) || (typeof seoMeta.description === 'string' ? seoMeta.description : '')
+      const seoDescription =
+        getLocalizedText(seoMeta.description) ||
+        (typeof seoMeta.description === 'string' ? seoMeta.description : '') ||
+        stripHtmlToText(getLocalizedText(product.value.description) || getLocalizedText(product.value.content), 160)
       const tags = []
 
       if (seoKeywords) tags.push({ name: 'keywords', content: seoKeywords })
@@ -640,17 +652,27 @@ export function useProductDetail(options: { onLoaded?: () => void } = {}) {
       if (!product.value) return []
       const title = getLocalizedText(product.value.title)
       const seoMeta = product.value.seo_meta || {}
-      const description = getLocalizedText(seoMeta.description) || (typeof seoMeta.description === 'string' ? seoMeta.description : '')
+      const description =
+        getLocalizedText(seoMeta.description) ||
+        (typeof seoMeta.description === 'string' ? seoMeta.description : '') ||
+        stripHtmlToText(getLocalizedText(product.value.description) || getLocalizedText(product.value.content), 240)
       const priceAmount = product.value.price_amount || '0'
       const currency = siteCurrency.value || 'CNY'
+      const siteName = String(appStore.config?.brand?.site_name || '').trim()
+      const base = (
+        String(appStore.config?.brand?.site_url || '').trim() ||
+        (typeof window !== 'undefined' ? window.location.origin : '')
+      ).replace(/\/+$/, '')
+      const productUrl = canonicalUrl.value || window.location.href
 
       const jsonLd: Record<string, any> = {
         '@context': 'https://schema.org',
         '@type': 'Product',
         name: title,
-        url: canonicalUrl.value || window.location.href,
+        url: productUrl,
         offers: {
           '@type': 'Offer',
+          url: productUrl,
           price: priceAmount,
           priceCurrency: currency,
           availability: product.value.stock_status === 'out_of_stock'
@@ -658,16 +680,34 @@ export function useProductDetail(options: { onLoaded?: () => void } = {}) {
             : 'https://schema.org/InStock',
         },
       }
+      if (siteName) {
+        jsonLd.brand = { '@type': 'Brand', name: siteName }
+        jsonLd.offers.seller = { '@type': 'Organization', name: siteName, ...(base ? { url: base } : {}) }
+      }
       if (description) jsonLd.description = description
       if (images.value.length > 0) jsonLd.image = images.value
       if (product.value.category?.name) {
         jsonLd.category = getLocalizedText(product.value.category.name)
       }
 
-      return [{
-        type: 'application/ld+json',
-        innerHTML: JSON.stringify(jsonLd),
-      }]
+      const breadcrumb = buildBreadcrumbJsonLd([
+        { name: t('nav.home'), url: base || '/' },
+        { name: t('nav.products'), url: base ? `${base}/products` : '/products' },
+        { name: title, url: productUrl },
+      ])
+
+      return [
+        {
+          key: 'product-jsonld',
+          type: 'application/ld+json',
+          innerHTML: JSON.stringify(jsonLd),
+        },
+        {
+          key: 'product-breadcrumb-jsonld',
+          type: 'application/ld+json',
+          innerHTML: JSON.stringify(breadcrumb),
+        },
+      ]
     },
   })
 

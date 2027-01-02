@@ -11,15 +11,21 @@ type Category struct {
 	CreatedAt time.Time
 }
 
-// Product 是生成 Sitemap 所需的商品投影。
+// Product 是生成 Sitemap 与 llms.txt 所需的商品投影。
 type Product struct {
-	Slug      string
-	UpdatedAt time.Time
+	Slug        string
+	Title       string
+	Description string
+	PriceAmount string
+	UpdatedAt   time.Time
 }
 
-// PublishedPost 是生成 Sitemap 所需的已发布文章投影。
+// PublishedPost 是生成 Sitemap 与 llms.txt 所需的已发布文章投影。
 type PublishedPost struct {
 	Slug        string
+	Type        string
+	Title       string
+	Summary     string
 	CreatedAt   time.Time
 	PublishedAt *time.Time
 }
